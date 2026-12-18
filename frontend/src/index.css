@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+:root,
+html[data-theme="shield"] {
+  --bg: #090D16;
+  --surface: #0F1624;
+  --border: #1E293B;
+  --accent: #38BDF8;
+  --accent-2: #7DD3FC;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --font-head: 'Rajdhani', system-ui, sans-serif;
+}
+
+html[data-theme="doom"] {
+  --bg: #0B0F0D;
+  --surface: #121815;
+  --border: #1F2D26;
+  --accent: #10B981;
+  --accent-2: #CBD5E1;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --font-head: 'Cinzel', Georgia, serif;
+}
+
+html[data-theme="stark"] {
+  --bg: #12090B;
+  --surface: #1B0E11;
+  --border: #33181E;
+  --accent: #EF4444;
+  --accent-2: #F59E0B;
+  --text: #F8FAFC;
+  --muted: #A8999C;
+  --font-head: 'Chakra Petch', system-ui, sans-serif;
+}
+
+html[data-theme="eliminated"] {
+  --bg: #050505;
+  --surface: #0D0D0D;
+  --border: #262626;
+  --accent: #DC2626;
+  --accent-2: #F59E0B;
+  --text: #FAFAFA;
+  --muted: #737373;
+  --font-head: 'Rubik Glitch', monospace;
+}
+
+html[data-theme="civil-war"] {
+  --bg: #111317;
+  --surface: #181B21;
+  --border: #2B303B;
+  --accent: #F97316;
+  --accent-2: #E2E8F0;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --font-head: 'Oswald', system-ui, sans-serif;
+}
+
+html[data-theme="calibration"] {
+  --bg: #0A1114;
+  --surface: #101B20;
+  --border: #1E323B;
+  --accent: #2DD4BF;
+  --accent-2: #10B981;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --font-head: 'Rajdhani', system-ui, sans-serif;
+}
+
+html[data-theme="battleworld"] {
+  --bg: #070B09;
+  --surface: #0E1512;
+  --border: #26332C;
+  --accent: #EAB308;
+  --accent-2: #10B981;
+  --text: #F8FAFC;
+  --muted: #94A3B8;
+  --font-head: 'Cinzel', Georgia, serif;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+button,
+[role="button"],
+a[download] {
+  cursor: pointer;
+  transition: transform 110ms ease, filter 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+
+button:hover:not(:disabled),
+a[download]:hover {
+  filter: brightness(1.14);
+}
+
+button:active:not(:disabled),
+a[download]:active {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+.font-shield { font-family: 'Rajdhani', system-ui, sans-serif; }
+.font-doom { font-family: 'Cinzel', Georgia, serif; }
+.font-stark { font-family: 'Chakra Petch', system-ui, sans-serif; }
+.font-civil { font-family: 'Oswald', system-ui, sans-serif; }
+.font-glitch { font-family: 'Rubik Glitch', monospace; }
+.font-mono-code { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+.crt-scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 2px,
+    rgba(255, 255, 255, 0.045) 3px,
+    rgba(0, 0, 0, 0.45) 4px
+  );
+}
+
+.doom-scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 3px,
+    rgba(16, 185, 129, 0.03) 4px
+  );
+}
+
+.glitch-aberration {
+  text-shadow: -3px 0 #EF4444, 3px 0 #38BDF8;
+  animation: glitchJitter 2.4s infinite steps(2, end);
+}
+
+.glitch-aberration-amber {
+  text-shadow: -3px 0 #DC2626, 3px 0 #F59E0B;
+  animation: glitchJitter 2.1s infinite steps(2, end);
+}
+
+@keyframes glitchJitter {
+  0%, 88%, 100% { transform: translate(0, 0); }
+  90% { transform: translate(-3px, 1px); }
+  92% { transform: translate(3px, -1px); }
+  94% { transform: translate(-2px, -1px); }
+  96% { transform: translate(2px, 1px); }
+}
+
+@keyframes wavePulse {
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(1); }
+}
+
+.wave-bar {
+  animation: wavePulse 0.7s ease-in-out infinite;
+  transform-origin: bottom;
+}

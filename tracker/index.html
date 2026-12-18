@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DOOM-TRACER OS — Battleworld Relic Locator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="phone-shell">
+    <div class="speaker-notch"></div>
+
+    <!-- Step 1: Activation Gate (3 Lock Rings) -->
+    <section id="gate-panel" class="panel">
+      <div class="gate-header">
+        <svg class="spider-emblem" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="50,12 80,30 74,76 50,88 26,76 20,30" />
+          <path d="M12 24 L26 38 M88 24 L74 38 M10 52 H22 M90 52 H78 M14 80 L28 66 M86 80 L72 66" />
+        </svg>
+        <div class="eyebrow">HTTPS Web Bluetooth • Offline-Safe Gate</div>
+        <h1>DOOM-TRACER OS</h1>
+      </div>
+
+      <div class="ring-status">
+        <span id="ring-1" class="ring-pill">RING 1: PASSCODE</span>
+        <span id="ring-2" class="ring-pill">RING 2: BLE UUID</span>
+        <span id="ring-3" class="ring-pill">RING 3: HIDDEN KEY</span>
+      </div>
+
+      <form id="activation-form" class="form-stack">
+        <label>
+          <span>Team ID</span>
+          <input id="in-team" type="text" placeholder="TEAM-04" required />
+        </label>
+        <label>
+          <span>Activation Passcode</span>
+          <input id="in-passcode" type="text" placeholder="894-21B" required />
+        </label>
+        <label>
+          <span>Level 2 BLE Service UUID</span>
+          <input id="in-uuid" type="text" placeholder="7a9c4100-d00m-4b2e-9f11-88201944001a" required />
+        </label>
+        <label>
+          <span>Level 3 Hidden Key</span>
+          <input id="in-key" type="text" placeholder="DOOM-4994" required />
+        </label>
+        <div id="gate-error" class="error-msg"></div>
+        <button type="submit" class="btn-primary">INITIALIZE BLUETOOTH SCANNER</button>
+      </form>
+    </section>
+
+    <!-- Step 2: Live Spider-Tracer Radar -->
+    <section id="radar-panel" class="panel hidden">
+      <div class="radar-topbar">
+        <span id="target-label" class="accent">LATVERIA-RELIC-01</span>
+        <span class="badge" id="ble-mode-badge">SIMULATION READY</span>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="doom-radar-canvas" width="290" height="290"></canvas>
+        <div id="proximity-label" class="prox-label">Medium Signal • Proximity &lt; 12m</div>
+      </div>
+
+      <div class="telemetry-card">
+        <div class="telemetry-row">
+          <div>
+            <div class="tiny-label">Signal Strength (RSSI)</div>
+            <div id="rssi-val" class="rssi-readout">-64 dBm</div>
+          </div>
+          <div class="btn-group">
+            <button id="btn-ble-scan" type="button" class="btn-secondary">Scan BLE</button>
+            <button id="btn-sonar" type="button" class="btn-secondary">Sonar: OFF</button>
+          </div>
+        </div>
+
+        <div class="slider-wrap">
+          <div class="slider-labels">
+            <span>Far (-92 dBm)</span>
+            <span>Distance Simulator</span>
+            <span>Lock-On (-42 dBm)</span>
+          </div>
+          <input id="rssi-slider" type="range" min="-92" max="-42" value="-64" />
+        </div>
+      </div>
+    </section>
+
+    <div class="home-bar"></div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
