@@ -100,6 +100,7 @@ SEED_TASKS = [
         "title": "Phishing Email Decode",
         "filename": "intercepted_memo.eml",
         "description": "Open the raw email dispatch in a text editor and decode the hidden Base64 string in the email header/body to extract the breach flag.",
+        "hint": "Right-click intercepted_memo.eml and choose Open With -> Notepad (or VS Code). Press Ctrl+F and search for X-Payload-Trace. Take the random-looking letters after it and drop them into CyberChef using Base64 decoding.",
         "tools": ["CyberChef", "Text Editor"],
         "flag_format": "FLAG{...}",
         "answer": "FLAG{STARK_PERIMETER_BREACH_01}",
@@ -113,6 +114,7 @@ SEED_TASKS = [
         "title": "Corrupted Drone Photo",
         "filename": "recon_drone_04.jpg",
         "description": "Fix the zeroed-out first 4 magic bytes (FF D8 FF E0) in a hex editor, open the restored image, and read the EXIF GPS comment.",
+        "hint": "Open recon_drone_04.jpg inside a hex editor (hexed.it or HxD). Change the first four 00 blocks to FF D8 FF E0, save the fixed photo, and check its EXIF metadata (hidden camera notes) for UserComment / GPS.",
         "tools": ["HxD / hexed.it", "ExifTool"],
         "flag_format": "FLAG{...}",
         "answer": "FLAG{13.0827N_80.2707E}",
@@ -126,6 +128,7 @@ SEED_TASKS = [
         "title": "Packet Capture Triage",
         "filename": "perimeter_traffic.pcap",
         "description": "Filter HTTP/DNS traffic in Wireshark and follow the TCP stream to find the C2 IP address and exfiltrated filename.",
+        "hint": "Open perimeter_traffic.pcap in Wireshark. Type http (all lowercase!) in the top filter bar and press Enter. Find the GET /exfil line, right-click it, and click Follow -> TCP Stream.",
         "tools": ["Wireshark"],
         "flag_format": "FLAG{IP_filename}",
         "answer": "FLAG{10.44.19.88_doombot_blueprint.pdf}",
@@ -139,6 +142,7 @@ SEED_TASKS = [
         "title": "Login Log Audit",
         "filename": "stark_auth.log",
         "description": "Find the exact UTC timestamp of the successful unauthorized login immediately following a brute-force burst.",
+        "hint": "Open stark_auth.log in Notepad / VS Code (or run grep \"ACCEPTED\" stark_auth.log in a terminal). Search for ACCEPTED and check the exact UTC date and time on that matching line.",
         "tools": ["grep / PowerShell", "Log Viewer"],
         "flag_format": "FLAG{YYYY-MM-DDTHH:MM:SSZ}",
         "answer": "FLAG{2026-12-16T02:14:09Z}",
@@ -152,6 +156,7 @@ SEED_TASKS = [
         "title": "Malicious Download Audit",
         "filename": "browser_history.csv",
         "description": "Locate the malicious download URL timestamp and executable name in the browser history CSV.",
+        "hint": "Open browser_history.csv in Excel, Google Sheets, or Notepad. Use Ctrl+F to search for .exe, find the download from an untrusted website, and note its exact time and filename.",
         "tools": ["CSV Viewer", "grep"],
         "flag_format": "FLAG{HH:MM:SS_filename}",
         "answer": "FLAG{09:42:18_latveria-drop.exe}",
@@ -165,6 +170,7 @@ SEED_TASKS = [
         "title": "Rogue USB Extraction",
         "filename": "usb_events.txt",
         "description": "Read the pre-filtered system log to extract the unauthorized USB drive's Serial ID.",
+        "hint": "Open usb_events.txt in Notepad / VS Code. Press Ctrl+F and search for USB-SN or Serial. Check the description so you know it's the unauthorized flash drive.",
         "tools": ["Text Editor", "grep"],
         "flag_format": "FLAG{USB-SN-...}",
         "answer": "FLAG{USB-SN-8841-VVD}",
@@ -178,6 +184,7 @@ SEED_TASKS = [
         "title": "Trash Dump Recovery",
         "filename": "Deleted_Files_Dump/",
         "description": "Inspect the recovered Trash dump and decode the ROT13 + Base64 note.",
+        "hint": "Open the text files inside the Deleted_Files_Dump/ folder one by one to find the scrambled passphrase. Paste it into CyberChef and run the ROT13 + Base64 tools.",
         "tools": ["CyberChef"],
         "flag_format": "FLAG{...}",
         "answer": "FLAG{AEGIS_SHIELD_OVERRIDE_77}",
@@ -191,6 +198,7 @@ SEED_TASKS = [
         "title": "Startup Script Kill-Switch",
         "filename": "startup_config.bat",
         "description": "Inspect the startup script to extract the rogue C2 IP and kill-switch token.",
+        "hint": "Right-click startup_config.bat -> Edit (or Open With -> Notepad / VS Code). Look at the bottom lines of the file for the suspicious IP address and KILLSWITCH token.",
         "tools": ["Text Editor"],
         "flag_format": "FLAG{KILLSWITCH_...}",
         "answer": "FLAG{KILLSWITCH_172.16.99.4}",
@@ -204,6 +212,7 @@ SEED_TASKS = [
         "title": "Sensor Gap Exploitation",
         "filename": "door_access.log",
         "description": "Spot the 4-minute sensor gap in the badge log and submit the last badge ID seen before the gap.",
+        "hint": "Open door_access.log in Notepad / VS Code and scan the timestamps from top to bottom. Find the jump where 4 minutes are missing with zero log entries in between, and grab the badge logged right before the gap.",
         "tools": ["Log Viewer", "grep"],
         "flag_format": "FLAG{BADGE_...}",
         "answer": "FLAG{BADGE_RICHARDS_042}",
@@ -217,6 +226,7 @@ SEED_TASKS = [
         "title": "MD5 Hash Cracking",
         "filename": "leaked_hashes.txt + latveria_wordlist.txt",
         "description": "Crack the 3 unsalted MD5 hashes using the provided Latverian wordlist and submit the final combined flag.",
+        "hint": "Open leaked_hashes.txt and copy the third hash. Run words from latveria_wordlist.txt through CyberChef -> MD5 until both 32-character codes match.",
         "tools": ["Python / Hashcat", "CyberChef"],
         "flag_format": "FLAG{...}",
         "answer": "FLAG{victorious_latveria_2026}",
@@ -230,6 +240,7 @@ SEED_TASKS = [
         "title": "Orbital Ping Telemetry",
         "filename": "orbital_ping.txt",
         "description": "Decode the Morse code transmission and apply a Caesar shift (+3) to recover the sector coordinates.",
+        "hint": "Open orbital_ping.txt and copy the Morse code into CyberChef. Chain two operations in order: From Morse Code first, then ROT13 / Caesar shift set to +3.",
         "tools": ["CyberChef"],
         "flag_format": "FLAG{SECTOR_...}",
         "answer": "FLAG{SECTOR_OMEGA_409}",
@@ -243,6 +254,7 @@ SEED_TASKS = [
         "title": "Relay Handshake PIN",
         "filename": "relay_handshake.json",
         "description": "Sum the two session IDs (4821 + 3654) in the JSON packet to compute the 4-digit handshake PIN.",
+        "hint": "Open relay_handshake.json in Notepad / VS Code. Look for the two numeric session ID fields and add them together using a calculator.",
         "tools": ["Text Editor", "Calculator"],
         "flag_format": "FLAG{NNNN}",
         "answer": "FLAG{8475}",
@@ -256,6 +268,7 @@ SEED_TASKS = [
         "title": "Incursion Surge Binary Burst",
         "filename": "01000100 01001111 01001111 01001101",
         "description": "Convert the 32-bit binary burst on the projector to ASCII and wrap it in FLAG{...}. First faction to solve wins +200 Lifeboat Points for every member!",
+        "hint": "Each 8-bit group of 0s and 1s is one capital letter! Paste the entire line into CyberChef -> From Binary (Delimiter: Space) and wrap the 4-letter word in FLAG{...}.",
         "tools": ["CyberChef", "Binary-to-ASCII"],
         "flag_format": "FLAG{...}",
         "answer": "FLAG{DOOM}",
@@ -269,6 +282,7 @@ SEED_TASKS = [
         "title": "Alibi & Log Correlation",
         "filename": "sabotage_auth.log, campus_badges.csv, team_comms.json",
         "description": "Cross-check the sabotage timestamp (02:14:33 UTC) against physical badge swipes to clear the framed hero and identify the true traitor's workstation ID.",
+        "hint": "Open all three files side by side. Use campus_badges.csv (and team_comms.json) at 02:14 to prove Rogers had an alibi. Then search sabotage_auth.log for the exact timestamp 02:14:33.",
         "tools": ["grep", "CSV Viewer", "JSON Viewer"],
         "flag_format": "FLAG{NODE-...}",
         "answer": "FLAG{NODE-07_ZEMO_PROXY}",
@@ -282,6 +296,7 @@ SEED_TASKS = [
         "title": "USB Disk Image Carving",
         "filename": "saboteur_drive.img",
         "description": "Carve the deleted manifest_deleted.txt file from the raw disk image and read the 2-digit numeric XOR key in its header/metadata.",
+        "hint": "Open saboteur_drive.img in FTK Imager or Autopsy to inspect deleted files. For a much faster check, open it in HxD (or run strings saboteur_drive.img) and search for manifest_deleted.",
         "tools": ["Autopsy / FTK Imager / strings", "HxD"],
         "flag_format": "FLAG{KEY_NN_CARVED}",
         "answer": "FLAG{KEY_42_CARVED}",
@@ -295,6 +310,7 @@ SEED_TASKS = [
         "title": "Traitor's Cipher Decryption",
         "filename": "manifest_deleted.txt",
         "description": "Base64-decode the carved payload and apply single-byte XOR with decimal 42 (0x2A).",
+        "hint": "Open CyberChef and build a 2-step recipe in this exact order: 1. From Base64, then 2. XOR. Use the numeric key from Task 3.2—and double-check the Key format dropdown is set to Decimal!",
         "tools": ["CyberChef"],
         "flag_format": "FLAG{...}",
         "answer": "FLAG{LIFEBOAT_ANCHOR_UNLOCKED}",
@@ -308,6 +324,7 @@ SEED_TASKS = [
         "title": "Level 1: Spectral Audio & Landmark",
         "filename": "intercepted_burst.wav + sector_clues.zip",
         "description": "Read the 6-character code (VON999) drawn in the audio spectrogram to unzip sector_clues.zip and submit the Sector Code.",
+        "hint": "Open intercepted_burst.wav in Audacity (or a spectrogram viewer) and switch the view from normal blue waves to Spectrogram. Read the hidden 6-character code to unlock sector_clues.zip.",
         "tools": ["Audacity / Sonic Visualiser"],
         "flag_format": "SECTOR-XX",
         "answer": "SECTOR-4B",
@@ -321,6 +338,7 @@ SEED_TASKS = [
         "title": "Level 2: Firmware Binary Inspection",
         "filename": "doom_beacon.bin",
         "description": "Inspect strings in doom_beacon.bin to extract the physical USB's BLE Device Name and 128-bit Service UUID (format: DEVICE_NAME|UUID).",
+        "hint": "Run strings doom_beacon.bin in a terminal, or open doom_beacon.bin inside Notepad++ / VS Code / HxD. Search for words like LATVERIA, RELIC, or UUID.",
         "tools": ["strings", "HxD"],
         "flag_format": "LATVERIA-RELIC-01|7a9c4100-...",
         "answer": "LATVERIA-RELIC-01|7a9c4100-d00m-4b2e-9f11-88201944001a",
@@ -334,6 +352,7 @@ SEED_TASKS = [
         "title": "Level 3: Leftover Source Code",
         "filename": "relic_leftover.py",
         "description": "Trace the 20-line validation script (digits[0] == digits[3] and sum(digits) == 26) to derive the Hidden Key.",
+        "hint": "Open relic_leftover.py. Rule 1: digits[0] == digits[3] means the 1st and 4th digit must be the same. Rule 2: sum(digits) == 26 means all four digits added together must equal 26.",
         "tools": ["Python", "Text Editor"],
         "flag_format": "DOOM-NNNN",
         "answer": "DOOM-4994",
@@ -376,6 +395,16 @@ class MemoryStore:
             {"place": p, "team_id": None, "team_name": None, "usb_serial": None, "level3_key": None, "verified_at": None}
             for p in (1, 2, 3)
         ]
+        self.sailboats: Dict[int, Dict[str, Any]] = {
+            n: {
+                "sailboat_number": n,
+                "target_lat": 13.0775,
+                "target_lng": 80.1972,
+                "ble_device_name": f"LATVERIA-RELIC-0{n}",
+                "ble_service_uuid": "4fafc201-1fb5-459e-8fcc-c5c9c331914b",
+            }
+            for n in range(1, 6)
+        }
 
     def load_from_db(self, conn: psycopg.Connection):
         with _lock:
@@ -421,6 +450,7 @@ class MemoryStore:
                     "r4_level": r["r4_level"],
                     "tracer_unlocked": bool(r["tracer_unlocked"]),
                     "activation_passcode": r["activation_passcode"],
+                    "sailboat_number": r.get("sailboat_number"),
                     "current_task_id": r["current_task_id"],
                     "task_started_at": float(r["task_started_at"] or 0),
                     "last_solve_at": float(r["last_solve_at"] or 0),
@@ -449,6 +479,16 @@ class MemoryStore:
                     for r in p_rows
                 ]
 
+            sb_rows = conn.execute("SELECT * FROM sailboat_targets ORDER BY sailboat_number ASC").fetchall()
+            for r in sb_rows:
+                self.sailboats[int(r["sailboat_number"])] = {
+                    "sailboat_number": int(r["sailboat_number"]),
+                    "target_lat": float(r["target_lat"]),
+                    "target_lng": float(r["target_lng"]),
+                    "ble_device_name": r["ble_device_name"],
+                    "ble_service_uuid": r["ble_service_uuid"],
+                }
+
     def effective_timer(self) -> int:
         rem = int(self.event_state["timer_remaining"])
         if self.event_state["round_status"] == "running":
@@ -473,8 +513,13 @@ class MemoryStore:
     def get_teams_serialized(self) -> List[Dict[str, Any]]:
         with _lock:
             solved_map: Dict[int, List[str]] = {}
-            for tid, task_id in self.submissions.keys():
+            solve_ts_map: Dict[int, Dict[str, str]] = {}
+            for (tid, task_id), sub in self.submissions.items():
                 solved_map.setdefault(tid, []).append(task_id)
+                ts_val = float(sub.get("submitted_at") or 0)
+                if ts_val:
+                    iso_str = datetime.fromtimestamp(ts_val).strftime("%H:%M:%S")
+                    solve_ts_map.setdefault(tid, {})[task_id] = iso_str
 
             now = time.time()
             out = []
@@ -489,6 +534,7 @@ class MemoryStore:
                         "total_score": total,
                         "stuck_seconds": stuck_seconds,
                         "solved_tasks": solved_map.get(r["id"], []),
+                        "solve_timestamps": solve_ts_map.get(r["id"], {}),
                     }
                 )
             out.sort(key=lambda x: (-x["total_score"], x["last_solve_at"], x["id"]))
@@ -561,6 +607,7 @@ def init_db():
             r4_level INTEGER NOT NULL DEFAULT 0,
             tracer_unlocked INTEGER NOT NULL DEFAULT 0,
             activation_passcode TEXT NOT NULL DEFAULT '',
+            sailboat_number INTEGER DEFAULT NULL,
             current_task_id TEXT NOT NULL DEFAULT '',
             task_started_at DOUBLE PRECISION NOT NULL DEFAULT 0,
             last_solve_at DOUBLE PRECISION NOT NULL DEFAULT 0,
@@ -579,7 +626,8 @@ def init_db():
             flag_format TEXT NOT NULL,
             answer TEXT NOT NULL,
             points INTEGER NOT NULL,
-            archive_name TEXT NOT NULL
+            archive_name TEXT NOT NULL,
+            hint TEXT NOT NULL DEFAULT ''
         )
         """,
         """
@@ -621,11 +669,24 @@ def init_db():
             PRIMARY KEY (team_id, task_id)
         )
         """,
+        """
+        CREATE TABLE IF NOT EXISTS sailboat_targets (
+            sailboat_number INTEGER PRIMARY KEY CHECK (sailboat_number BETWEEN 1 AND 5),
+            target_lat DOUBLE PRECISION NOT NULL DEFAULT 13.0775,
+            target_lng DOUBLE PRECISION NOT NULL DEFAULT 80.1972,
+            ble_device_name TEXT NOT NULL DEFAULT 'LATVERIA-RELIC-01',
+            ble_service_uuid TEXT NOT NULL DEFAULT '4fafc201-1fb5-459e-8fcc-c5c9c331914b',
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+        """,
     ]
 
     with db_session() as conn:
         for stmt in ddl_statements:
             conn.execute(stmt)
+
+        conn.execute("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS hint TEXT NOT NULL DEFAULT ''")
+        conn.execute("ALTER TABLE teams ADD COLUMN IF NOT EXISTS sailboat_number INTEGER DEFAULT NULL")
 
         if not conn.execute("SELECT id FROM event_state WHERE id = 1").fetchone():
             conn.execute("INSERT INTO event_state (id, timer_updated_at) VALUES (1, %s)", (time.time(),))
@@ -633,12 +694,22 @@ def init_db():
         for place in (1, 2, 3):
             conn.execute("INSERT INTO podium (place) VALUES (%s) ON CONFLICT (place) DO NOTHING", (place,))
 
-        task_rows = [{**t, "tools": json.dumps(t["tools"])} for t in SEED_TASKS]
+        for boat_num in range(1, 6):
+            conn.execute(
+                """
+                INSERT INTO sailboat_targets (sailboat_number, target_lat, target_lng, ble_device_name, ble_service_uuid)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (sailboat_number) DO NOTHING
+                """,
+                (boat_num, 13.0775, 80.1972, f"LATVERIA-RELIC-0{boat_num}", "4fafc201-1fb5-459e-8fcc-c5c9c331914b"),
+            )
+
+        task_rows = [{**t, "tools": json.dumps(t["tools"]), "hint": t.get("hint", "")} for t in SEED_TASKS]
         with conn.cursor() as cur:
             cur.executemany(
                 """
-                INSERT INTO tasks (id, round_num, track, title, filename, description, tools, flag_format, answer, points, archive_name)
-                VALUES (%(id)s, %(round_num)s, %(track)s, %(title)s, %(filename)s, %(description)s, %(tools)s, %(flag_format)s, %(answer)s, %(points)s, %(archive_name)s)
+                INSERT INTO tasks (id, round_num, track, title, filename, description, tools, flag_format, answer, points, archive_name, hint)
+                VALUES (%(id)s, %(round_num)s, %(track)s, %(title)s, %(filename)s, %(description)s, %(tools)s, %(flag_format)s, %(answer)s, %(points)s, %(archive_name)s, %(hint)s)
                 ON CONFLICT(id) DO UPDATE SET
                     round_num = excluded.round_num,
                     track = excluded.track,
@@ -649,7 +720,8 @@ def init_db():
                     flag_format = excluded.flag_format,
                     answer = excluded.answer,
                     points = excluded.points,
-                    archive_name = excluded.archive_name
+                    archive_name = excluded.archive_name,
+                    hint = excluded.hint
                 """,
                 task_rows,
             )

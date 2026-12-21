@@ -659,7 +659,14 @@ export default function AdminConsole() {
                     <div className="text-[11px] text-[#94A3B8]">{t.last_ip || 'No IP'} • PIN {t.pin}</div>
                   </td>
                   <td className="p-3">
-                    <div className="font-bold text-white">{t.team_name} ({t.team_code})</div>
+                    <div className="font-bold text-white flex items-center gap-1.5 flex-wrap">
+                      <span>{t.team_name} ({t.team_code})</span>
+                      {t.sailboat_number && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#101B20] border border-[#2DD4BF] text-[10px] text-[#2DD4BF]">
+                          BOAT #{t.sailboat_number}
+                        </span>
+                      )}
+                    </div>
                     <div className="text-[11px] text-[#94A3B8]">{t.member_1}{t.member_2 ? `, ${t.member_2}` : ''}</div>
                   </td>
                   <td className="p-3">
@@ -691,11 +698,18 @@ export default function AdminConsole() {
                       {t.solved_tasks.length === 0 ? (
                         <span className="text-[#94A3B8]">0 solves</span>
                       ) : (
-                        t.solved_tasks.map((sid) => (
-                          <span key={sid} className="px-1.5 py-0.5 rounded bg-[#121815] text-[#10B981] inline-flex items-center gap-0.5">
-                            <CheckCircle2 className="w-2.5 h-2.5" /> {sid}
-                          </span>
-                        ))
+                        t.solved_tasks.map((sid) => {
+                          const ts = t.solve_timestamps?.[sid];
+                          return (
+                            <span
+                              key={sid}
+                              title={ts ? `Solved at ${ts}` : undefined}
+                              className="px-1.5 py-0.5 rounded bg-[#121815] text-[#10B981] inline-flex items-center gap-0.5"
+                            >
+                              <CheckCircle2 className="w-2.5 h-2.5" /> {sid}{ts ? ` (${ts})` : ''}
+                            </span>
+                          );
+                        })
                       )}
                     </div>
                   </td>

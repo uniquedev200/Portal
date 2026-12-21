@@ -35,6 +35,7 @@ export default function ParticipantPortal() {
   const [surgeMsg, setSurgeMsg] = useState('');
   const [clockOffset, setClockOffset] = useState(null);
   const timerDisplay = useSyncedTimer(eventState, clockOffset);
+  const [stuckSeconds, setStuckSeconds] = useState(0);
   const [wsConnected, setWsConnected] = useState(false);
 
   const wsRef = useRef(null);
@@ -82,11 +83,28 @@ export default function ParticipantPortal() {
           filtered = list.filter((t) => t.track === team.faction);
         }
         setTasks(filtered);
-        if (filtered.length > 0 && !filtered.some((t) => t.id === selectedTaskId)) {
-          setSelectedTaskId(filtered[0].id);
+        const solvedNow = new Set(team?.solved_tasks || []);
+        const nextUnsolved = filtered.find((t) => !solvedNow.has(t.id)) || filtered[0];
+        if (nextUnsolved && (!selectedTaskId || !filtered.some((t) => t.id === selectedTaskId))) {
+          setSelectedTaskId(nextUnsolved.id);
         }
       });
   }, [eventState?.current_round, team?.faction]);
+
+  // Live stuck-timer for 6-7 min auto-hint reveal (390 seconds = 6.5 min)
+  useEffect(() => {
+    if (!team?.task_started_at || eventState?.round_status !== 'running') {
+      setStuckSeconds(0);
+      return;
+    }
+    const updateStuck = () => {
+      const nowSrv = Date.now() / 1000 + (clockOffset || 0);
+      setStuckSeconds(Math.max(0, Math.floor(nowSrv - Number(team.task_started_at))));
+    };
+    updateStuck();
+    const id = setInterval(updateStuck, 1000);
+    return () => clearInterval(id);
+  }, [team?.task_started_at, eventState?.round_status, clockOffset]);
 
   // WebSocket connection for assigned system_number, detected LAN system, or PIN fallback
   const wsKey = team?.system_number || ident?.detected_system || (team ? `pin-${team.id}` : null);
@@ -520,6 +538,9 @@ export default function ParticipantPortal() {
           <div className="px-4 py-2 rounded bg-[#0A1114] border border-[#EAB308] font-mono-code text-xl font-extrabold text-[#EAB308] tracking-wider">
             {team.team_name}
           </div>
+          <div className="px-3 py-1 rounded bg-[#121815] border border-[#2DD4BF] font-mono-code text-sm font-bold text-[#2DD4BF]">
+            ASSIGNED SAILBOAT #{team.sailboat_number || '?'}
+          </div>
           <div className="font-mono-code text-xs text-[#2DD4BF]">
             SYS-{team.system_number || '--'} • {team.total_score} PTS
           </div>
@@ -816,7 +837,9 @@ export default function ParticipantPortal() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <div className="font-mono-code text-xs uppercase text-[#2DD4BF]">Top-5 Finalist Terminal • Phase A</div>
+              <div className="font-mono-code text-xs uppercase text-[#2DD4BF]">
+                Top-5 Finalist Terminal • Sailboat #{team.sailboat_number || 1}
+              </div>
               <h2 className="font-shield text-2xl font-bold text-white">In-Lab Relic Calibration</h2>
             </div>
             <span className="font-mono-code text-xs text-[#2DD4BF]">Level {team.r4_level} / 3 Completed</span>
@@ -861,6 +884,12 @@ export default function ParticipantPortal() {
                   </span>
                 </div>
                 <p className="text-xs text-[#CBD5E1]">{item.desc}</p>
+                {unlocked && !solved && stuckSeconds >= 390 && tasks.find((t) => t.id === item.id)?.hint && (
+                  <div className="p-3 rounded bg-[#0A1114] border border-[#F59E0B] text-xs text-[#F8FAFC]">
+                    <span className="font-mono-code font-bold text-[#F59E0B]">ZEMO / SHIELD HINT: </span>
+                    {tasks.find((t) => t.id === item.id)?.hint}
+                  </div>
+                )}
                 {unlocked && !solved && (
                   <form
                     onSubmit={(e) => submitFlag(e, item.id, selectedTaskId === item.id ? flagInput : undefined)}
@@ -920,14 +949,14 @@ export default function ParticipantPortal() {
                   <div className="font-shield text-xl font-bold text-white">Standalone Mobile Doom-Tracer Unlocked</div>
                   <div className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono-code pt-1">
                     <span className="text-[#94A3B8]">Team ID: <strong className="text-white">{team.team_code}</strong></span>
+                    <span className="text-[#94A3B8]">Sailboat #: <strong className="text-[#2DD4BF]">#{team.sailboat_number || 1}</strong></span>
                     <span className="text-[#94A3B8]">Passcode: <strong className="text-[#10B981]">{team.activation_passcode}</strong></span>
                     <span className="text-[#94A3B8]">Hidden Key: <strong className="text-[#EAB308]">DOOM-4994</strong></span>
-                    <span className="text-[#94A3B8]">BLE UUID: <strong className="text-white">7a9c4100-...</strong></span>
                   </div>
                 </div>
               </div>
               <a
-                href={`/tracker/?team=${team.team_code}&passcode=${team.activation_passcode}&uuid=7a9c4100-d00m-4b2e-9f11-88201944001a&key=DOOM-4994`}
+                href={`${(eventState.tracker_base_url || '/tracker').replace(/\/$/, '')}/?team=${team.team_code}&boat=${team.sailboat_number || 1}&passcode=${team.activation_passcode}&key=DOOM-4994`}
                 target="_blank"
                 rel="noreferrer"
                 className="px-4 py-2.5 rounded bg-[#10B981] text-[#0B0F0D] font-mono-code text-xs font-semibold uppercase tracking-wider"
@@ -945,31 +974,41 @@ export default function ParticipantPortal() {
               <span>{archiveFilename}</span>
               <span className="font-mono-code text-[var(--accent)]">{tasks.length} Artifacts</span>
             </div>
-            {tasks.map((t) => {
+            {tasks.map((t, idx) => {
               const isSel = activeTask?.id === t.id;
               const isSolved = solvedSet.has(t.id);
+              const isUnlocked = idx === 0 || solvedSet.has(tasks[idx - 1].id);
+              const solvedAt = team.solve_timestamps?.[t.id];
               return (
                 <button
                   key={t.id}
-                  onClick={() => selectTask(t)}
+                  disabled={!isUnlocked}
+                  onClick={() => isUnlocked && selectTask(t)}
                   className={`w-full text-left p-3.5 rounded bg-[var(--surface)] border ${
-                    isSel ? 'border-[var(--accent)]' : 'border-[var(--border)]'
+                    !isUnlocked
+                      ? 'border-[var(--border)] opacity-50 cursor-not-allowed'
+                      : isSel
+                      ? 'border-[var(--accent)]'
+                      : 'border-[var(--border)]'
                   } flex items-center justify-between gap-3 transition`}
                 >
                   <div>
-                    <div className="font-mono-code text-xs font-semibold text-white">
-                      {t.id} {t.filename}
+                    <div className="font-mono-code text-xs font-semibold text-white flex items-center gap-1.5">
+                      {!isUnlocked && <Lock className="w-3 h-3 text-[var(--muted)]" />}
+                      <span>{t.id} {t.filename}</span>
                     </div>
                     <div className="text-[11px] text-[var(--muted)] mt-0.5">{t.title}</div>
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded font-mono-code text-[11px] border ${
+                    className={`px-2 py-0.5 rounded font-mono-code text-[11px] border shrink-0 ${
                       isSolved
                         ? 'bg-[#121815] border-[#10B981] text-[#10B981]'
+                        : !isUnlocked
+                        ? 'bg-[var(--bg)] border-[var(--border)] text-[#64748B]'
                         : 'bg-[var(--bg)] border-[var(--border)] text-[var(--muted)]'
                     }`}
                   >
-                    {isSolved ? `SOLVED +${t.points}` : `+${t.points} PTS`}
+                    {isSolved ? `SOLVED${solvedAt ? ` • ${solvedAt}` : ''}` : !isUnlocked ? 'LOCKED' : `+${t.points} PTS`}
                   </span>
                 </button>
               );
@@ -1002,9 +1041,27 @@ export default function ParticipantPortal() {
                     </span>
                   ))}
                 </div>
-                <div className="p-3 rounded bg-[var(--surface)] border border-[var(--border)] font-mono-code text-xs text-[var(--muted)]">
-                  Expected Format: <span className="text-white">{activeTask.flag_format}</span>
+                <div className="p-3 rounded bg-[var(--surface)] border border-[var(--border)] font-mono-code text-xs text-[var(--muted)] flex flex-wrap items-center justify-between gap-2">
+                  <span>Expected Format: <span className="text-white">{activeTask.flag_format}</span></span>
+                  {!solvedSet.has(activeTask.id) && stuckSeconds < 390 && (
+                    <span className="text-[11px] text-[#94A3B8]">
+                      Hint unlocks in {formatTimer(390 - stuckSeconds)}
+                    </span>
+                  )}
                 </div>
+
+                {!solvedSet.has(activeTask.id) && stuckSeconds >= 390 && activeTask.hint && (
+                  <div className="p-3.5 rounded bg-[var(--surface)] border border-[#F59E0B] text-xs text-[#F8FAFC] space-y-1">
+                    <div className="font-mono-code font-bold uppercase text-[#F59E0B]">
+                      {eventState.current_round === 3
+                        ? 'Zemo Static Intercept • Hint Unlocked'
+                        : team.faction === 'doom' || eventState.current_round === 1
+                        ? 'Doctor Doom Transmission • Hint Unlocked'
+                        : 'F.R.I.D.A.Y. / Stark Hint Unlocked'}
+                    </div>
+                    <p className="text-[#CBD5E1] leading-relaxed">{activeTask.hint}</p>
+                  </div>
+                )}
               </div>
 
               <form onSubmit={submitFlag} className="pt-4 border-t border-[var(--border)] space-y-2.5">

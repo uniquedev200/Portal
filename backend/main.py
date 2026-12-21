@@ -378,6 +378,7 @@ def get_tasks(round_num: Optional[int] = None, track: Optional[str] = None):
             "title": r["title"],
             "filename": r["filename"],
             "description": r["description"],
+            "hint": r.get("hint", ""),
             "tools": r["tools"],
             "flag_format": r["flag_format"],
             "points": r["points"],
@@ -410,6 +411,7 @@ async def submit_flag(req: FlagSubmitReq):
     surge_msg_broadcast = None
     tracer_unlock_sys = None
     tracer_unlock_payload = None
+    r3_auto_end_payload = None
 
     with _lock:
         if store.event_state["battleworld_override"]:
@@ -439,6 +441,21 @@ async def submit_flag(req: FlagSubmitReq):
 
         if (req.team_id, req.task_id) in store.submissions:
             return {"correct": True, "already_solved": True, "message": "Task already solved."}
+
+        # Enforce sequential access across Rounds 1, 2, 3 (and Round 4)
+        if task["track"] != "surge":
+            track_ids = sorted(
+                t["id"]
+                for t in store.tasks.values()
+                if t["round_num"] == task["round_num"] and t["track"] == task["track"]
+            )
+            if req.task_id in track_ids:
+                idx = track_ids.index(req.task_id)
+                if idx > 0 and (req.team_id, track_ids[idx - 1]) not in store.submissions:
+                    raise HTTPException(
+                        status_code=403,
+                        detail=f"Sequential lock: solve {track_ids[idx - 1]} before {req.task_id}.",
+                    )
 
         submitted = task["answer"].strip() if req.auto_solve else req.flag.strip()
         expected = task["answer"].strip()
@@ -604,6 +621,56 @@ async def submit_flag(req: FlagSubmitReq):
                         "message": f"SEAT CONTESTED — {team['team_name']} surged into Top-5 contention!",
                     }
 
+            # Auto-end Round 3 immediately once 5 lifeboats are locked
+            r3_auto_end_payload = None
+            if task["round_num"] == 3 and req.task_id == "3.3":
+                surviving = [
+                    t for t in store.get_teams_serialized()
+                    if t["status"] not in ("eliminated", "stranded", "disqualified")
+                ]
+                boarded = [t for t in surviving if "3.3" in t["solved_tasks"]]
+                if len(boarded) >= 5:
+                    boarded.sort(key=lambda t: (t.get("last_solve_at") or 0, t["id"]))
+                    winners = boarded[:5]
+                    winner_ids = {t["id"] for t in winners}
+                    boat_map = {t["id"]: idx + 1 for idx, t in enumerate(winners)}
+                    status_updates = []
+                    survivor_names = []
+                    stranded_names = []
+                    for t in surviving:
+                        if t["id"] in winner_ids:
+                            boat_num = boat_map[t["id"]]
+                            store.teams[t["id"]]["status"] = "r3_boat_secured"
+                            store.teams[t["id"]]["sailboat_number"] = boat_num
+                            status_updates.append(("r3_boat_secured", boat_num, t["id"]))
+                            survivor_names.append(f"{t['team_name']} (BOAT #{boat_num})")
+                        else:
+                            store.teams[t["id"]]["status"] = "stranded"
+                            store.teams[t["id"]]["sailboat_number"] = None
+                            status_updates.append(("stranded", None, t["id"]))
+                            stranded_names.append(t["team_name"])
+                    store.event_state["round_status"] = "cutscene"
+                    store.event_state["timer_remaining"] = 0
+                    store.event_state["timer_updated_at"] = now
+                    store.event_state["r3_end_active"] = True
+                    enqueue_db_sync(
+                        lambda conn: (
+                            conn.execute(
+                                "UPDATE event_state SET round_status = 'cutscene', timer_remaining = 0, timer_updated_at = %s WHERE id = 1",
+                                (now,),
+                            ),
+                            conn.cursor().executemany("UPDATE teams SET status = %s, sailboat_number = %s WHERE id = %s", status_updates)
+                            if status_updates
+                            else None,
+                        )
+                    )
+                    r3_auto_end_payload = {
+                        "type": "R3_END_CUTSCENE",
+                        "voice": "/static/media/doom_r3_end.mp3",
+                        "survivors": survivor_names,
+                        "stranded": stranded_names,
+                    }
+
             pen_txt = f" (-{penalty} wrong-try penalty)" if penalty else ""
             resp_payload = {
                 "correct": True,
@@ -618,6 +685,8 @@ async def submit_flag(req: FlagSubmitReq):
         await manager.send_to_team(tracer_unlock_sys, tracer_unlock_payload)
     if seat_contested_msg:
         await manager.broadcast_all(seat_contested_msg)
+    if r3_auto_end_payload:
+        await manager.broadcast_projector(r3_auto_end_payload)
     await broadcast_full_state()
     return resp_payload
 
@@ -628,11 +697,15 @@ def get_team_qr(team_id: int):
         team = store.teams.get(team_id)
         if not team:
             raise HTTPException(status_code=404, detail="Team not found")
+        boat_num = team.get("sailboat_number") or ((team["id"] - 1) % 5) + 1
+        sb = store.sailboats.get(boat_num, {})
+        ble_uuid = sb.get("ble_service_uuid") or "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
         base_url = store.event_state["tracker_base_url"].rstrip("/")
         url = (
             f"{base_url}/?team={team['team_code']}"
+            f"&boat={boat_num}"
             f"&passcode={team['activation_passcode']}"
-            f"&uuid=7a9c4100-d00m-4b2e-9f11-88201944001a"
+            f"&uuid={ble_uuid}"
             f"&key=DOOM-4994"
         )
     img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage)
@@ -718,6 +791,7 @@ async def admin_create_team(req: TeamCreateReq, _: bool = Depends(require_admin)
             "r4_level": 0,
             "tracer_unlocked": False,
             "activation_passcode": passcode,
+            "sailboat_number": None,
             "current_task_id": "",
             "task_started_at": 0.0,
             "last_solve_at": 0.0,
@@ -772,6 +846,7 @@ async def admin_bulk_csv(file: UploadFile = File(...), _: bool = Depends(require
                 "r4_level": 0,
                 "tracer_unlocked": False,
                 "activation_passcode": passcode,
+                "sailboat_number": None,
                 "current_task_id": "",
                 "task_started_at": 0.0,
                 "last_solve_at": 0.0,
@@ -992,12 +1067,15 @@ async def admin_round_control(req: RoundControlReq, _: bool = Depends(require_ad
                 stranded_names = []
                 for idx, t in enumerate(surviving):
                     if idx < 5:
+                        boat_num = idx + 1
                         store.teams[t["id"]]["status"] = "r3_boat_secured"
-                        status_updates.append(("r3_boat_secured", t["id"]))
-                        survivor_names.append(t["team_name"])
+                        store.teams[t["id"]]["sailboat_number"] = boat_num
+                        status_updates.append(("r3_boat_secured", boat_num, t["id"]))
+                        survivor_names.append(f"{t['team_name']} (BOAT #{boat_num})")
                     else:
                         store.teams[t["id"]]["status"] = "stranded"
-                        status_updates.append(("stranded", t["id"]))
+                        store.teams[t["id"]]["sailboat_number"] = None
+                        status_updates.append(("stranded", None, t["id"]))
                         stranded_names.append(t["team_name"])
 
                 store.event_state["round_status"] = "cutscene"
@@ -1008,7 +1086,7 @@ async def admin_round_control(req: RoundControlReq, _: bool = Depends(require_ad
                             "UPDATE event_state SET round_status = 'cutscene', timer_remaining = 0, timer_updated_at = %s WHERE id = 1",
                             (now,),
                         ),
-                        conn.cursor().executemany("UPDATE teams SET status = %s WHERE id = %s", status_updates)
+                        conn.cursor().executemany("UPDATE teams SET status = %s, sailboat_number = %s WHERE id = %s", status_updates)
                         if status_updates
                         else None,
                     )
@@ -1327,6 +1405,11 @@ async def admin_tracker_override(team_id: int, _: bool = Depends(require_admin))
         team = store.teams.get(team_id)
         if not team:
             raise HTTPException(status_code=404, detail="Team not found")
+        if not team.get("sailboat_number"):
+            used_boats = {t.get("sailboat_number") for t in store.teams.values() if t.get("sailboat_number")}
+            avail = next((n for n in range(1, 6) if n not in used_boats), ((team_id - 1) % 5) + 1)
+            team["sailboat_number"] = avail
+        boat_num = team["sailboat_number"]
         team["r4_level"] = 3
         team["tracer_unlocked"] = True
         team["status"] = "tracer_unlocked"
@@ -1336,8 +1419,8 @@ async def admin_tracker_override(team_id: int, _: bool = Depends(require_admin))
 
     enqueue_db_sync(
         lambda conn: conn.execute(
-            "UPDATE teams SET r4_level = 3, tracer_unlocked = 1, status = 'tracer_unlocked' WHERE id = %s",
-            (team_id,),
+            "UPDATE teams SET r4_level = 3, tracer_unlocked = 1, status = 'tracer_unlocked', sailboat_number = %s WHERE id = %s",
+            (boat_num, team_id),
         )
     )
     if sys_num:
@@ -1545,6 +1628,7 @@ async def admin_reset_event(_: bool = Depends(require_admin)):
                     "score_comp": 0,
                     "r4_level": 0,
                     "tracer_unlocked": False,
+                    "sailboat_number": None,
                     "current_task_id": "",
                     "task_started_at": 0.0,
                     "last_solve_at": 0.0,
@@ -1572,7 +1656,7 @@ async def admin_reset_event(_: bool = Depends(require_admin)):
                 UPDATE teams SET
                     faction = 'unassigned', status = 'active',
                     score_r1 = 0, score_r2 = 0, score_r3 = 0, score_comp = 0,
-                    r4_level = 0, tracer_unlocked = 0, current_task_id = '', task_started_at = 0, last_solve_at = 0
+                    r4_level = 0, tracer_unlocked = 0, sailboat_number = NULL, current_task_id = '', task_started_at = 0, last_solve_at = 0
                 """
             ),
             conn.execute("DELETE FROM submissions"),
