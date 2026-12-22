@@ -28,6 +28,12 @@ export default function ProjectorBoard() {
   const videoRef = useRef(null);
   const voiceRef = useRef(null);
   const doomSparedRef = useRef(false);
+  const cutsceneKindRef = useRef('');
+  const lastVoiceUrlRef = useRef('');
+
+  useEffect(() => {
+    cutsceneKindRef.current = cutscene?.kind || '';
+  }, [cutscene?.kind]);
 
   useEffect(() => {
     fetch('/api/projector/state')
@@ -131,12 +137,12 @@ export default function ProjectorBoard() {
         } else if (msg.type === 'R3_END_CUTSCENE') {
           setVideoFailed(true);
           setCutscene({
-            kind: 'r3_end_doom',
+            kind: 'r3_end_zemo',
             title: 'THE LIFEBOAT DOORS ARE SEALED',
-            subtitle: 'DOCTOR DOOM • FIVE MINDS REMAIN FOR BATTLEWORLD',
+            subtitle: 'HELMUT ZEMO • FIVE MINDS REMAIN FOR BATTLEWORLD',
             teams: msg.stranded || [],
             mvpTeams: msg.survivors || [],
-            voice: msg.voice || '/static/media/doom_r3_end.mp3',
+            voice: msg.voice || '/static/media/zemo_r3_end.mp3',
           });
         } else if (msg.type === 'R4_ULTRON_CUTSCENE') {
           setVideoFailed(true);
@@ -221,10 +227,16 @@ export default function ProjectorBoard() {
   }, [eventState?.round_status, eventState?.current_round, eventState?.draft_phase]);
 
   useEffect(() => {
-    if (!cutscene?.voice || !voiceRef.current) return;
+    const nextVoice = cutscene?.voice || '';
+    if (!nextVoice || !voiceRef.current) {
+      lastVoiceUrlRef.current = '';
+      return;
+    }
+    if (lastVoiceUrlRef.current === nextVoice) return;
+    lastVoiceUrlRef.current = nextVoice;
     voiceRef.current.currentTime = 0;
     voiceRef.current.play().catch(() => {});
-  }, [cutscene?.voice, cutscene?.phase]);
+  }, [cutscene?.voice]);
 
   useEffect(() => {
     if (!cutscene || videoFailed || !videoRef.current) return;
@@ -325,11 +337,12 @@ export default function ProjectorBoard() {
                   autoPlay
                   onTimeUpdate={(e) => {
                     if (
-                      cutscene.kind === 'r2_elim_doom_delete' &&
+                      cutsceneKindRef.current === 'r2_elim_doom_delete' &&
                       !doomSparedRef.current &&
                       e.currentTarget.currentTime >= 15.8
                     ) {
                       doomSparedRef.current = true;
+                      cutsceneKindRef.current = 'r2_elim_doom_spare';
                       setCutscene((prev) =>
                         prev
                           ? {
@@ -345,9 +358,10 @@ export default function ProjectorBoard() {
                     }
                   }}
                   onEnded={() => {
-                    if (cutscene.kind === 'civil_war' || cutscene.kind === 'r3_end_doom' || cutscene.kind === 'r4_ultron') {
+                    const k = cutsceneKindRef.current;
+                    if (k === 'civil_war' || k === 'r3_end_zemo' || k === 'r4_ultron') {
                       fetch('/api/projector/cutscene-done', { method: 'POST' }).catch(() => {});
-                    } else if (cutscene.kind.startsWith('r2_elim_')) {
+                    } else if (k.startsWith('r2_elim_')) {
                       fetch('/api/projector/r2-elim-next', { method: 'POST' }).catch(() => {});
                     } else {
                       fetch('/api/projector/draft-next', { method: 'POST' }).catch(() => {});
@@ -425,21 +439,33 @@ export default function ProjectorBoard() {
 
               <div
                 className={`font-mono-code text-xs uppercase tracking-widest ${
-                  cutscene.kind.includes('doom') || cutscene.kind === 'r2_elim_loki' ? 'text-[#10B981]' : cutscene.kind.includes('avengers') || cutscene.kind === 'r2_elim_stark' ? 'text-[#F59E0B]' : 'text-[var(--accent)]'
+                  cutscene.kind === 'r3_end_zemo' || cutscene.kind === 'civil_war'
+                    ? 'text-[#F97316]'
+                    : cutscene.kind.includes('doom') || cutscene.kind === 'r2_elim_loki'
+                    ? 'text-[#10B981]'
+                    : cutscene.kind.includes('avengers') || cutscene.kind === 'r2_elim_stark'
+                    ? 'text-[#F59E0B]'
+                    : 'text-[var(--accent)]'
                 }`}
               >
                 {cutscene.subtitle}
               </div>
               <h1
                 className={`${
-                  cutscene.kind.includes('doom') || cutscene.kind === 'r2_elim_loki' ? 'font-doom text-[#10B981]' : cutscene.kind.includes('avengers') || cutscene.kind === 'r2_elim_stark' ? 'font-stark uppercase text-[#F59E0B]' : 'font-doom text-white'
+                  cutscene.kind === 'r3_end_zemo' || cutscene.kind === 'civil_war'
+                    ? 'font-civil uppercase text-[#F97316]'
+                    : cutscene.kind.includes('doom') || cutscene.kind === 'r2_elim_loki'
+                    ? 'font-doom text-[#10B981]'
+                    : cutscene.kind.includes('avengers') || cutscene.kind === 'r2_elim_stark'
+                    ? 'font-stark uppercase text-[#F59E0B]'
+                    : 'font-doom text-white'
                 } text-4xl sm:text-6xl font-extrabold tracking-wide`}
               >
                 {cutscene.title}
               </h1>
 
-              {/* R3 End Sealed Boats vs Stranded */}
-              {cutscene.kind === 'r3_end_doom' ? (
+              {/* R3 End Sealed Boats vs Stranded (Zemo / Civil War Theme) */}
+              {cutscene.kind === 'r3_end_zemo' ? (
                 <div className="space-y-5 pt-2">
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                     {[0, 1, 2, 3, 4].map((idx) => {
@@ -576,7 +602,7 @@ export default function ProjectorBoard() {
                   <button
                     onClick={() => {
                       const url =
-                        cutscene.kind === 'civil_war' || cutscene.kind === 'r3_end_doom' || cutscene.kind === 'r4_ultron'
+                        cutscene.kind === 'civil_war' || cutscene.kind === 'r3_end_zemo' || cutscene.kind === 'r4_ultron'
                           ? '/api/projector/cutscene-done'
                           : cutscene.kind.startsWith('r2_elim_')
                           ? '/api/projector/r2-elim-next'
@@ -589,7 +615,7 @@ export default function ProjectorBoard() {
                       ? 'Start Round 3 Now'
                       : cutscene.kind === 'r4_ultron'
                       ? 'Start Round 4 Now'
-                      : cutscene.kind === 'r3_end_doom'
+                      : cutscene.kind === 'r3_end_zemo'
                       ? 'Finish Round 3 Finale'
                       : cutscene.kind === 'r2_elim_loki'
                       ? 'Next: Stark Lifeboat Rescue'
@@ -847,38 +873,90 @@ export default function ProjectorBoard() {
         })()
       ) : (
         /* Round 1 / Standby / Round 4 Standings */
-        <div className="rounded bg-[var(--surface)] border border-[var(--border)] divide-y divide-[var(--border)]">
-          <div className="px-5 py-3 flex justify-between text-xs uppercase tracking-wider text-[var(--muted)]">
-            <span>Rank & Team</span>
-            <span>{eventState.current_round === 4 ? 'Calibration & Relic Status' : 'Lifeboat Score'}</span>
-          </div>
-          {(eventState.current_round === 4 ? survivingTeams : teams).map((t, idx) => (
-            <div key={t.id} className="px-5 py-3.5 flex justify-between items-center">
-              <div className="flex items-center gap-3">
-                <span className="font-mono-code text-sm font-bold text-[var(--accent)]">
-                  #{String(idx + 1).padStart(2, '0')}
-                </span>
-                <span className="font-semibold text-white">{t.team_name}</span>
-                <span className="font-mono-code text-xs text-[var(--muted)]">
-                  SYS-{t.system_number || '--'} • {t.member_1}
-                  {t.member_2 ? ` & ${t.member_2}` : ''}
+        <div className="space-y-6">
+          {eventState.current_round === 4 && (
+            <div className="rounded bg-[#0A1114] border-2 border-[#EAB308] p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-mono-code text-xs uppercase tracking-widest text-[#EAB308]">
+                    Central Server Hardware Verification
+                  </div>
+                  <h2 className="font-shield text-2xl font-bold uppercase text-white">
+                    ESP32 Relic Check-In — Top 3 Podium
+                  </h2>
+                </div>
+                <span className="font-mono-code text-xs text-[#10B981]">
+                  {podium.filter((p) => p.team_id).length} / 3 Relics Plugged In
                 </span>
               </div>
-              <div className="flex items-center gap-4">
-                {eventState.current_round === 4 && (
-                  <span className="px-2.5 py-0.5 rounded bg-[#0A1114] border border-[#2DD4BF] font-mono-code text-xs text-[#2DD4BF]">
-                    {t.tracer_unlocked ? 'TRACER UNLOCKED' : `LVL ${t.r4_level}/3`}
-                  </span>
-                )}
-                <span className="font-mono-code text-base font-bold text-white">{t.total_score} PTS</span>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {podium.map((slot) => (
+                  <div
+                    key={slot.place}
+                    className={`p-4 rounded border-2 text-center space-y-1.5 ${
+                      slot.team_id
+                        ? slot.place === 1
+                          ? 'bg-[#121815] border-[#EAB308]'
+                          : 'bg-[#121815] border-[#10B981]'
+                        : 'bg-[#090D16] border-[#1E293B] opacity-70'
+                    }`}
+                  >
+                    <div className="font-mono-code text-xs uppercase tracking-widest text-[#EAB308] font-bold">
+                      {slot.place === 1 ? '1ST PLACE' : slot.place === 2 ? '2ND PLACE' : '3RD PLACE'}
+                    </div>
+                    <div className="font-shield text-xl font-bold text-white">
+                      {slot.team_name || 'Awaiting ESP32'}
+                    </div>
+                    <div className="font-mono-code text-xs text-[#2DD4BF]">
+                      {slot.sailboat_number ? `BOAT #${slot.sailboat_number}` : slot.team_id ? 'VERIFIED' : 'EMPTY SLOT'}
+                    </div>
+                    <div className="font-mono-code text-[11px] text-[#94A3B8]">
+                      {slot.verified_at || 'Not plugged in yet'}
+                    </div>
+                  </div>
+                ))}
               </div>
-            </div>
-          ))}
-          {teams.length === 0 && (
-            <div className="p-8 text-center font-mono-code text-xs text-[var(--muted)]">
-              No teams registered yet. Add teams in /fishnchips.
             </div>
           )}
+
+          <div className="rounded bg-[var(--surface)] border border-[var(--border)] divide-y divide-[var(--border)]">
+            <div className="px-5 py-3 flex justify-between text-xs uppercase tracking-wider text-[var(--muted)]">
+              <span>{eventState.current_round === 4 ? 'Top-5 Finalists & Calibration Progress' : 'Rank & Team'}</span>
+              <span>{eventState.current_round === 4 ? 'Calibration & Boat Status' : 'Lifeboat Score'}</span>
+            </div>
+            {(eventState.current_round === 4 ? survivingTeams : teams).map((t, idx) => (
+              <div key={t.id} className="px-5 py-3.5 flex justify-between items-center">
+                <div className="flex items-center gap-3">
+                  <span className="font-mono-code text-sm font-bold text-[var(--accent)]">
+                    #{String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span className="font-semibold text-white">{t.team_name}</span>
+                  {eventState.current_round === 4 && t.sailboat_number && (
+                    <span className="px-2 py-0.5 rounded bg-[#101B20] border border-[#2DD4BF] font-mono-code text-[11px] text-[#2DD4BF]">
+                      BOAT #{t.sailboat_number}
+                    </span>
+                  )}
+                  <span className="font-mono-code text-xs text-[var(--muted)]">
+                    SYS-{t.system_number || '--'} • {t.member_1}
+                    {t.member_2 ? ` & ${t.member_2}` : ''}
+                  </span>
+                </div>
+                <div className="flex items-center gap-4">
+                  {eventState.current_round === 4 && (
+                    <span className="px-2.5 py-0.5 rounded bg-[#0A1114] border border-[#2DD4BF] font-mono-code text-xs text-[#2DD4BF]">
+                      {t.tracer_unlocked ? 'TRACER UNLOCKED' : `LVL ${t.r4_level}/3`}
+                    </span>
+                  )}
+                  <span className="font-mono-code text-base font-bold text-white">{t.total_score} PTS</span>
+                </div>
+              </div>
+            ))}
+            {teams.length === 0 && (
+              <div className="p-8 text-center font-mono-code text-xs text-[var(--muted)]">
+                No teams registered yet. Add teams in /fishnchips.
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

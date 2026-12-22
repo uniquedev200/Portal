@@ -7,12 +7,13 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://127.0.0.1:8000',
-      '/static': 'http://127.0.0.1:8000',
-      '/tracker': 'http://127.0.0.1:8000',
+      '/api': { target: 'http://127.0.0.1:8000', xfwd: true },
+      '/static': { target: 'http://127.0.0.1:8000', xfwd: true },
+      '/tracker': { target: 'http://127.0.0.1:8000', xfwd: true },
       '/ws': {
         target: 'ws://127.0.0.1:8000',
         ws: true,
+        xfwd: true,
       },
     },
   },

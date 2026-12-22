@@ -259,17 +259,17 @@ export default function ParticipantPortal() {
     }
   };
 
-  const submitFlag = async (e, overrideTaskId = null, overrideFlag = null, autoSolve = false) => {
+  const submitFlag = async (e, overrideTaskId = null, overrideFlag = null) => {
     if (e) e.preventDefault();
     const tid = overrideTaskId || selectedTaskId;
-    const val = autoSolve ? '' : (overrideFlag !== null ? overrideFlag : flagInput).trim();
-    if (!team || !tid || (!autoSolve && !val)) return;
+    const val = (overrideFlag !== null ? overrideFlag : flagInput).trim();
+    if (!team || !tid || !val) return;
     setSubmitting(true);
     try {
       const res = await fetch('/api/submit-flag', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ team_id: team.id, task_id: tid, flag: val, auto_solve: autoSolve }),
+        body: JSON.stringify({ team_id: team.id, task_id: tid, flag: val }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -652,6 +652,14 @@ export default function ParticipantPortal() {
             ? '"Your intellect belongs to Latveria now. Prepare to dismantle the Avengers\' defenses in Round 2."'
             : '"Suit up. F.R.I.D.A.Y. has unlocked the Stark Digital Forensics deck for Round 2."'}
         </p>
+        <div className="max-w-xl w-full p-4 rounded bg-[var(--surface)] border border-[var(--border)] text-left font-mono-code text-xs space-y-1.5">
+          <div className="uppercase font-bold text-[var(--accent)]">Mission Brief (For Teams Without Board Audio)</div>
+          <p className="text-[#CBD5E1]">
+            {isDoom
+              ? 'You have been drafted into TEAM DOOM. Solve your 4 reconnaissance artifacts sequentially in Doom_Recon_Pack.zip. Your faction fights Avengers for total score — winning side advances in full, plus the Top 2-3 losing-side MVPs.'
+              : 'You have been drafted into TEAM AVENGERS. Solve your 4 forensic artifacts sequentially in Avengers_DFIR_Pack.zip. Your faction fights Doom for total score — winning side advances in full, plus the Top 2-3 losing-side MVPs.'}
+          </p>
+        </div>
       </motion.div>
     );
   }
@@ -698,11 +706,21 @@ export default function ParticipantPortal() {
           </h1>
           <p className="text-sm text-[#94A3B8]">
             {isR4
-              ? 'Ultron has hijacked the Stark mainframe. Eyes on the main projector — 3 encryption seals unlock automatically after his briefing.'
+              ? 'Ultron has hijacked the Stark mainframe. 3 encryption seals unlock automatically after his briefing.'
               : isR3
-              ? 'Zemo has severed all faction alliances. Eyes on the main projector — only 5 lifeboats remain.'
-              : 'Incoming transmission playing on the main screen. Forensic artifacts and tasks will unlock automatically when the briefing concludes.'}
+              ? 'Zemo has severed all faction alliances. Only 5 lifeboats remain.'
+              : 'Incoming transmission playing on the main screen. Forensic artifacts unlock automatically when the briefing concludes.'}
           </p>
+          <div className="mt-4 p-4 rounded bg-[var(--surface)] border border-[var(--border)] text-left font-mono-code text-xs space-y-1.5">
+            <div className="uppercase font-bold text-[var(--accent)]">Mission Brief (If You Cannot Hear/See the Board)</div>
+            <p className="text-[#CBD5E1]">
+              {isR4
+                ? 'ROUND 4 — ENDGAME: You are one of the Top 5 finalists. Download Round4.zip and crack 3 sequential seals (audio burst, firmware dump, Python key rule) to unlock the mobile Doom-Tracer QR. Locate your physical ESP32 relic and return it to the Central Server to claim 1st, 2nd, or 3rd place.'
+                : isR3
+                ? 'ROUND 3 — CIVIL WAR: Factions are dissolved — every team fights alone. Download Round3_Updated.zip and solve 3 sabotage forensics tasks sequentially. The FIRST 5 teams to finish all 3 tasks board the 5 Lifeboats and lock out the rest immediately!'
+                : 'ROUND 1 — MULTIVERSAL FIRST STRIKE: Download Round1_Updated.zip and solve 4 forensic tasks sequentially. No eliminations this round — your score ranks you for the Avengers vs. Doom faction draft in Round 2.'}
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -717,14 +735,14 @@ export default function ParticipantPortal() {
 
   const archiveFilename =
     eventState.current_round === 1
-      ? 'SHIELD_Breach_01.zip'
+      ? 'Round1_Updated.zip'
       : eventState.current_round === 2
       ? team.faction === 'doom'
         ? 'Doom_Recon_Pack.zip'
         : 'Avengers_DFIR_Pack.zip'
       : eventState.current_round === 3
-      ? 'Lifeboat_Sabotage_Case.zip'
-      : 'Round4_Relic_Pack.zip';
+      ? 'Round3_Updated.zip'
+      : 'Round4.zip';
 
   return (
     <div className="min-h-screen flex flex-col max-w-6xl mx-auto px-4 sm:px-8 py-6 space-y-5">
@@ -846,28 +864,11 @@ export default function ParticipantPortal() {
           </div>
 
           {[
-            {
-              lvl: 1,
-              id: '4.1',
-              title: 'LEVEL 1 • SPECTRAL AUDIO & LANDMARK OSINT',
-              desc: 'Inspect intercepted_burst.wav in Spectrogram view to read the 6-character code (VON999), unzip sector_clues.zip, and submit the Sector Code (e.g. SECTOR-4B).',
-              placeholder: 'SECTOR-4B',
-            },
-            {
-              lvl: 2,
-              id: '4.2',
-              title: 'LEVEL 2 • FIRMWARE BINARY INSPECTION (doom_beacon.bin)',
-              desc: 'Run strings on doom_beacon.bin to extract the BLE Device Name and 128-bit Service UUID, formatted as DEVICE_NAME|UUID.',
-              placeholder: 'LATVERIA-RELIC-01|7a9c4100-d00m-4b2e-9f11-88201944001a',
-            },
-            {
-              lvl: 3,
-              id: '4.3',
-              title: 'LEVEL 3 • LEFTOVER SOURCE CODE ANALYSIS (relic_leftover.py)',
-              desc: 'Trace relic_leftover.py (digits[0] == digits[3] and sum(digits) == 26) to derive the Hidden Key.',
-              placeholder: 'DOOM-4994',
-            },
+            { lvl: 1, id: '4.1', placeholder: 'SECTOR-XX' },
+            { lvl: 2, id: '4.2', placeholder: 'DEVICE_NAME|UUID' },
+            { lvl: 3, id: '4.3', placeholder: 'DOOM-XXXX' },
           ].map((item) => {
+            const taskMeta = tasks.find((t) => t.id === item.id);
             const solved = solvedSet.has(item.id) || team.r4_level >= item.lvl;
             const unlocked = team.r4_level >= item.lvl - 1;
             return (
@@ -878,16 +879,20 @@ export default function ParticipantPortal() {
                 } space-y-3`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono-code text-xs font-semibold text-[#2DD4BF]">{item.title}</span>
+                  <span className="font-mono-code text-xs font-semibold text-[#2DD4BF]">
+                    {taskMeta ? `${taskMeta.title.toUpperCase()} (${taskMeta.filename})` : `LEVEL ${item.lvl}`}
+                  </span>
                   <span className="px-2 py-0.5 rounded bg-[#0A1114] border border-[var(--border)] font-mono-code text-xs text-[#10B981]">
                     {solved ? 'VERIFIED' : unlocked ? 'ACTIVE' : 'LOCKED'}
                   </span>
                 </div>
-                <p className="text-xs text-[#CBD5E1]">{item.desc}</p>
-                {unlocked && !solved && stuckSeconds >= 390 && tasks.find((t) => t.id === item.id)?.hint && (
+                <p className="text-xs text-[#CBD5E1]">
+                  {taskMeta?.description || 'Complete the previous seal to inspect this stage.'}
+                </p>
+                {unlocked && !solved && stuckSeconds >= 390 && taskMeta?.hint && (
                   <div className="p-3 rounded bg-[#0A1114] border border-[#F59E0B] text-xs text-[#F8FAFC]">
                     <span className="font-mono-code font-bold text-[#F59E0B]">ZEMO / SHIELD HINT: </span>
-                    {tasks.find((t) => t.id === item.id)?.hint}
+                    {taskMeta.hint}
                   </div>
                 )}
                 {unlocked && !solved && (
@@ -913,14 +918,6 @@ export default function ParticipantPortal() {
                     >
                       Verify Level {item.lvl}
                     </button>
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => submitFlag(null, item.id, '', true)}
-                      className="px-3 py-1.5 rounded bg-[#0A1114] border border-[#F59E0B] text-[#F59E0B] font-mono-code text-xs font-semibold"
-                    >
-                      Test: Auto-Solve
-                    </button>
                   </form>
                 )}
               </div>
@@ -944,24 +941,26 @@ export default function ParticipantPortal() {
                 />
                 <div className="space-y-1.5 text-xs">
                   <div className="font-mono-code font-semibold text-[#10B981]">
-                    SERVER STATE UPDATED: tracer_unlocked = true
+                    DOOM-TRACER UNLOCKED • SCAN QR ON PHONE
                   </div>
-                  <div className="font-shield text-xl font-bold text-white">Standalone Mobile Doom-Tracer Unlocked</div>
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono-code pt-1">
-                    <span className="text-[#94A3B8]">Team ID: <strong className="text-white">{team.team_code}</strong></span>
-                    <span className="text-[#94A3B8]">Sailboat #: <strong className="text-[#2DD4BF]">#{team.sailboat_number || 1}</strong></span>
-                    <span className="text-[#94A3B8]">Passcode: <strong className="text-[#10B981]">{team.activation_passcode}</strong></span>
-                    <span className="text-[#94A3B8]">Hidden Key: <strong className="text-[#EAB308]">DOOM-4994</strong></span>
+                  <div className="font-shield text-xl font-bold text-white">Open the Mobile Doom-Tracer</div>
+                  <p className="text-[#CBD5E1]">
+                    Scan this QR code (opens <strong className="text-white">{(eventState.tracker_base_url || 'https://doomtracker123.vercel.app').replace(/\/$/, '')}</strong>) and enter your Sailboat Number to start tracking your relic!
+                  </p>
+                  <div className="font-mono-code pt-1">
+                    <span className="px-2.5 py-1 rounded bg-[#0A1114] border border-[#2DD4BF] text-[#2DD4BF] font-bold">
+                      YOUR SAILBOAT NUMBER: #{team.sailboat_number || 1}
+                    </span>
                   </div>
                 </div>
               </div>
               <a
-                href={`${(eventState.tracker_base_url || '/tracker').replace(/\/$/, '')}/?team=${team.team_code}&boat=${team.sailboat_number || 1}&passcode=${team.activation_passcode}&key=DOOM-4994`}
+                href={(eventState.tracker_base_url || 'https://doomtracker123.vercel.app').replace(/\/$/, '')}
                 target="_blank"
                 rel="noreferrer"
-                className="px-4 py-2.5 rounded bg-[#10B981] text-[#0B0F0D] font-mono-code text-xs font-semibold uppercase tracking-wider"
+                className="px-4 py-2.5 rounded bg-[#10B981] text-[#0B0F0D] font-mono-code text-xs font-semibold uppercase tracking-wider shrink-0"
               >
-                Open Mobile Doom-Tracer
+                Open Doom-Tracer
               </a>
             </div>
           )}
@@ -1088,19 +1087,6 @@ export default function ParticipantPortal() {
                     className="px-5 py-2 rounded bg-[var(--accent)] text-[#050505] font-mono-code text-xs font-semibold uppercase tracking-wider disabled:opacity-50"
                   >
                     {solvedSet.has(activeTask.id) ? 'Solved' : 'Verify Flag'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      submitting ||
-                      solvedSet.has(activeTask.id) ||
-                      eventState.round_status !== 'running' ||
-                      timerDisplay <= 0
-                    }
-                    onClick={() => submitFlag(null, activeTask.id, '', true)}
-                    className="px-3.5 py-2 rounded bg-[var(--surface)] border border-[#F59E0B] text-[#F59E0B] font-mono-code text-xs font-semibold uppercase tracking-wider disabled:opacity-50"
-                  >
-                    Test: Auto-Solve
                   </button>
                 </div>
                 {flagMsg && (

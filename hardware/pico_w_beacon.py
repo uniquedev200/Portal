@@ -1,19 +1,11 @@
-# MicroPython BLE Beacon for Raspberry Pi Pico W
-import bluetooth
+# MicroPython USB Serial Check-In Beacon for Raspberry Pi Pico (NO BLE)
+# Set LIFEBOAT_NUMBER (1..5) for each team's physical relic enclosure.
 import time
-from micropython import const
 
-_ADV_INTERVAL_US = const(250_000)
-DEVICE_NAME = b"LATVERIA-RELIC-01"
+LIFEBOAT_NUMBER = 1
+USB_SERIAL_ID = f"PICO-BOAT-{LIFEBOAT_NUMBER:02d}"
+HARDWARE_TOKEN = "RELIC_HW_TOKEN_2026"
 
-ble = bluetooth.BLE()
-ble.active(True)
-
-# Flags + Complete Local Name
-adv_data = bytearray(b"\x02\x01\x06") + bytes([len(DEVICE_NAME) + 1, 0x09]) + DEVICE_NAME
-ble.gap_advertise(_ADV_INTERVAL_US, adv_data=adv_data)
-
-print("Broadcasting BLE:", DEVICE_NAME.decode())
 while True:
-    print("USB_SERIAL=PICO-RELIC-01|KEY=DOOM-4994")
-    time.sleep(2)
+    print(f"LIFEBOAT={LIFEBOAT_NUMBER}|USB_SERIAL={USB_SERIAL_ID}|TOKEN={HARDWARE_TOKEN}")
+    time.sleep(1.5)

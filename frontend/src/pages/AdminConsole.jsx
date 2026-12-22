@@ -7,12 +7,9 @@ import {
   Loader2,
   Pause,
   Play,
-  Plus,
   RefreshCw,
   ShieldAlert,
   Square,
-  Trash2,
-  Upload,
   Volume2,
   Wifi,
   Zap,
@@ -36,14 +33,12 @@ export default function AdminConsole() {
   const [toast, setToast] = useState('');
   const [busyLabel, setBusyLabel] = useState('');
 
-  // Team Form
-  const [teamName, setTeamName] = useState('');
-  const [member1, setMember1] = useState('');
-  const [member2, setMember2] = useState('');
-
   // Assign Systems Modal
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [excludedSys, setExcludedSys] = useState(new Set());
+
+  // Per-round configurable duration (minutes)
+  const [roundMinutes, setRoundMinutes] = useState({ 1: '35', 2: '45', 3: '40', 4: '45' });
 
   // Swap Faction
   const [swapA, setSwapA] = useState('');
@@ -57,11 +52,12 @@ export default function AdminConsole() {
   // Disqualify Warning Dialog
   const [disqTarget, setDisqTarget] = useState(null);
 
-  // Podium Manual Verify
+  // Podium Manual / ESP32 Verify
+  const [podBoat, setPodBoat] = useState('1');
   const [podTeamId, setPodTeamId] = useState('');
-  const [podKey, setPodKey] = useState('DOOM-4994');
-  const [podUsb, setPodUsb] = useState('ESP32-RELIC-01');
-  const [trackerUrl, setTrackerUrl] = useState('https://doom-tracer.local');
+  const [podKey, setPodKey] = useState('');
+  const [podUsb, setPodUsb] = useState('ESP32-BOAT-01');
+  const [trackerUrl, setTrackerUrl] = useState('https://doomtracker123.vercel.app');
 
   const notify = (msg) => {
     setToast(msg);
@@ -206,33 +202,6 @@ export default function AdminConsole() {
     notify(`Excluded ${next.size} offline system(s)`);
   };
 
-  const handleAddTeam = async (e) => {
-    e.preventDefault();
-    if (!teamName.trim() || !member1.trim()) return;
-    const ok = await apiPost(
-      '/api/admin/teams',
-      { team_name: teamName, member_1: member1, member_2: member2 },
-      `Added team ${teamName}`
-    );
-    if (ok) {
-      setTeamName('');
-      setMember1('');
-      setMember2('');
-    }
-  };
-
-  const handleCsvUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await fetch('/api/admin/teams/bulk-csv', { method: 'POST', body: fd });
-    const data = await res.json();
-    if (res.ok) notify(`Imported ${data.added} teams from CSV`);
-    else notify(data.detail || 'CSV import failed');
-    e.target.value = '';
-  };
-
   const toggleExcluded = (numStr) => {
     setExcludedSys((prev) => {
       const next = new Set(prev);
@@ -347,7 +316,7 @@ export default function AdminConsole() {
             }}
             className="px-4 py-2 rounded bg-[#38BDF8] text-[#090D16] font-mono-code text-xs font-bold uppercase inline-flex items-center gap-1.5"
           >
-            <Cpu className="w-3.5 h-3.5" /> Assign Systems
+            <Cpu className="w-3.5 h-3.5" /> Reassign Systems
           </button>
           <button
             onClick={() => apiPost('/api/admin/return-to-board', null, 'Projector returned to live leaderboard!')}
@@ -361,7 +330,7 @@ export default function AdminConsole() {
           </button>
           <button
             onClick={() => {
-              if (window.confirm('Reset all scores, rounds, and podiums? Teams remain registered.')) {
+              if (window.confirm('Reset all scores, rounds, and podiums? Current teams remain registered.')) {
                 apiPost('/api/admin/reset-event', null, 'Event state reset.');
               }
             }}
@@ -369,61 +338,116 @@ export default function AdminConsole() {
           >
             Reset Event
           </button>
-          <button
-            onClick={() => {
-              if (window.confirm('WIPE DATABASE: This permanently deletes ALL teams, submissions, logs, and resets the event. Proceed?')) {
-                apiPost('/api/admin/wipe-db', null, 'Database wiped clean!');
-              }
-            }}
-            className="px-3 py-2 rounded bg-[#DC2626] text-white font-mono-code text-xs font-bold uppercase"
-          >
-            Wipe DB
-          </button>
+          {eventState?.testing_mode ? (
+            <button
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'EXIT TESTING MODE & START REAL EVENT: This wipes all test scores/data and restores all 28 registered teams in standby. Proceed?'
+                  )
+                ) {
+                  apiPost('/api/admin/testing-mode/exit', null, 'Test data wiped! 28 real teams restored.');
+                }
+              }}
+              className="px-3.5 py-2 rounded bg-[#10B981] text-[#050505] font-mono-code text-xs font-bold uppercase"
+            >
+              Start Real Event (28 Teams)
+            </button>
+          ) : (
+            <button
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'ENTER TESTING MODE: Switches to 2 test teams (PINs 1111 & 2222) so you can rehearse. You can wipe test data and restore all 28 real teams anytime.'
+                  )
+                ) {
+                  apiPost('/api/admin/testing-mode/enter', null, 'Testing Mode active (2 test teams).');
+                }
+              }}
+              className="px-3.5 py-2 rounded bg-[#F59E0B] text-[#050505] font-mono-code text-xs font-bold uppercase"
+            >
+              Testing Mode (2 Teams)
+            </button>
+          )}
         </div>
       </header>
 
+      {eventState?.testing_mode && (
+        <div className="p-4 rounded bg-[#1B150E] border-2 border-[#F59E0B] flex flex-wrap items-center justify-between gap-3">
+          <div className="font-mono-code text-xs text-[#F59E0B]">
+            <strong>TESTING MODE ACTIVE:</strong> Running with 2 temporary test teams (ALPHA TEST • PIN 1111, OMEGA TEST • PIN 2222). Click <strong>Start Real Event</strong> when ready to wipe test data and restore all 28 teams.
+          </div>
+          <button
+            onClick={() => {
+              if (
+                window.confirm(
+                  'EXIT TESTING MODE & START REAL EVENT: This wipes all test scores/data and restores all 28 registered teams in standby. Proceed?'
+                )
+              ) {
+                apiPost('/api/admin/testing-mode/exit', null, 'Test data wiped! 28 real teams restored.');
+              }
+            }}
+            className="px-4 py-1.5 rounded bg-[#10B981] text-[#050505] font-mono-code text-xs font-bold uppercase shrink-0"
+          >
+            Wipe Test Data &amp; Start Real Event
+          </button>
+        </div>
+      )}
+
       {/* Control Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* 1. Team Roster Management */}
+        {/* 1. Fixed Roster & System Assignment */}
         <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-shield text-lg font-bold uppercase text-white">1. Team Roster ({teams.length})</h2>
-            <label className="cursor-pointer px-2.5 py-1 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-[11px] text-[#38BDF8] inline-flex items-center gap-1">
-              <Upload className="w-3 h-3" /> Bulk CSV
-              <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" />
-            </label>
+            <h2 className="font-shield text-lg font-bold uppercase text-white">1. Fixed Roster ({teams.length})</h2>
+            <span className="px-2 py-0.5 rounded bg-[#121815] border border-[#10B981] font-mono-code text-[10px] text-[#10B981] uppercase">
+              Locked
+            </span>
           </div>
-          <form onSubmit={handleAddTeam} className="space-y-2">
-            <input
-              type="text"
-              value={teamName}
-              onChange={(e) => setTeamName(e.target.value)}
-              placeholder="Team Name (e.g. VANGUARD)"
-              className="w-full px-3 py-1.5 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs text-white"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                value={member1}
-                onChange={(e) => setMember1(e.target.value)}
-                placeholder="Member 1"
-                className="px-3 py-1.5 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs text-white"
-              />
-              <input
-                type="text"
-                value={member2}
-                onChange={(e) => setMember2(e.target.value)}
-                placeholder="Member 2 (optional)"
-                className="px-3 py-1.5 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs text-white"
-              />
+          <div className="grid grid-cols-3 gap-2 font-mono-code text-xs text-center">
+            <div className="p-2.5 rounded bg-[#090D16] border border-[#1E293B]">
+              <div className="text-[10px] text-[#94A3B8]">TEAMS</div>
+              <div className="text-lg font-bold text-white mt-0.5">{teams.length}</div>
             </div>
+            <div className="p-2.5 rounded bg-[#090D16] border border-[#1E293B]">
+              <div className="text-[10px] text-[#94A3B8]">ASSIGNED</div>
+              <div className="text-lg font-bold text-[#38BDF8] mt-0.5">
+                {teams.filter((t) => !!t.system_number).length}
+              </div>
+            </div>
+            <div className="p-2.5 rounded bg-[#090D16] border border-[#1E293B]">
+              <div className="text-[10px] text-[#94A3B8]">ONLINE</div>
+              <div className="text-lg font-bold text-[#10B981] mt-0.5">
+                {Object.keys(onlineSystems).length}
+              </div>
+            </div>
+          </div>
+          <p className="text-[11px] text-[#94A3B8]">
+            Registered event teams are fixed in the database. Use the buttons below to reassign or clear system numbers without wiping data.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
             <button
-              type="submit"
-              className="w-full py-1.5 rounded bg-[#38BDF8] text-[#090D16] font-mono-code text-xs font-semibold inline-flex items-center justify-center gap-1"
+              type="button"
+              onClick={() => {
+                setAssignModalOpen(true);
+                pingSystems();
+              }}
+              className="py-2 rounded bg-[#38BDF8] text-[#090D16] font-mono-code text-xs font-bold uppercase inline-flex items-center justify-center gap-1.5"
             >
-              <Plus className="w-3.5 h-3.5" /> Add Team
+              <Cpu className="w-3.5 h-3.5" /> Reassign
             </button>
-          </form>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('Clear all current system number bindings? Teams, scores, and PINs remain untouched.')) {
+                  apiPost('/api/admin/clear-systems', null, 'System assignments cleared.');
+                }
+              }}
+              className="py-2 rounded bg-[#090D16] border border-[#F59E0B] font-mono-code text-xs text-[#F59E0B] font-semibold uppercase"
+            >
+              Clear Seats
+            </button>
+          </div>
         </div>
 
         {/* 2. Round Lifecycle & Faction Draft */}
@@ -436,8 +460,27 @@ export default function AdminConsole() {
                   Round {r}
                 </span>
                 <div className="flex items-center gap-1.5">
+                  <div className="flex items-center bg-[#090D16] border border-[#1E293B] rounded px-1.5 py-0.5">
+                    <input
+                      type="number"
+                      min="1"
+                      max="180"
+                      value={roundMinutes[r]}
+                      onChange={(e) => setRoundMinutes((prev) => ({ ...prev, [r]: e.target.value }))}
+                      title={`Round ${r} duration in minutes`}
+                      className="w-11 bg-transparent text-right text-white focus:outline-none"
+                    />
+                    <span className="text-[10px] text-[#94A3B8] ml-1">m</span>
+                  </div>
                   <button
-                    onClick={() => apiPost('/api/admin/round-control', { round_num: r, action: 'start' }, `Round ${r} started`)}
+                    onClick={() => {
+                      const mins = Math.max(1, Number(roundMinutes[r]) || 35);
+                      apiPost(
+                        '/api/admin/round-control',
+                        { round_num: r, action: 'start', duration_seconds: Math.round(mins * 60) },
+                        `Round ${r} started (${mins} min)`
+                      );
+                    }}
                     className="px-2 py-1 rounded bg-[#10B981] text-[#050505] font-semibold inline-flex items-center gap-1"
                   >
                     <Play className="w-3 h-3" /> Start
@@ -472,19 +515,8 @@ export default function AdminConsole() {
             >
               Auto-Assign Factions (Snake Draft)
             </button>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => apiPost('/api/admin/draft-animation/doom', null, 'Doom Selection Animation triggered!')}
-                className="py-1.5 rounded bg-[#121815] border border-[#10B981] font-mono-code text-[11px] text-[#10B981]"
-              >
-                Play Doom Draft
-              </button>
-              <button
-                onClick={() => apiPost('/api/admin/draft-animation/avengers', null, 'Avengers Selection Animation triggered!')}
-                className="py-1.5 rounded bg-[#1B0E11] border border-[#EF4444] font-mono-code text-[11px] text-[#EF4444]"
-              >
-                Play Avengers Draft
-              </button>
+            <div className="text-[11px] text-[#94A3B8] font-mono-code">
+              Cutscenes play automatically with round Start / End.
             </div>
             <div className="flex items-center gap-1.5">
               <select
@@ -525,9 +557,9 @@ export default function AdminConsole() {
           </div>
         </div>
 
-        {/* 3. Compensation, Narrative & Finale Triggers */}
+        {/* 3. Compensation & Live Events */}
         <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3">
-          <h2 className="font-shield text-lg font-bold uppercase text-white">3. Compensation & Cutscenes</h2>
+          <h2 className="font-shield text-lg font-bold uppercase text-white">3. Compensation & Events</h2>
           <div className="space-y-2">
             <div className="flex gap-2">
               <select
@@ -581,34 +613,12 @@ export default function AdminConsole() {
             >
               <Zap className="w-3.5 h-3.5" /> Trigger R2 Incursion Surge (+200)
             </button>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => apiPost('/api/admin/elimination-cutscene', { outcome: 'doom_wins' }, 'Doom R2 Victory + MVP Save triggered!')}
-                className="py-1.5 rounded bg-[#121815] border border-[#10B981] font-mono-code text-[11px] text-[#10B981]"
-              >
-                R2 Cutscene: Doom Wins
-              </button>
-              <button
-                onClick={() => apiPost('/api/admin/elimination-cutscene', { outcome: 'avengers_wins' }, 'Avengers R2 Victory + MVP Save triggered!')}
-                className="py-1.5 rounded bg-[#1B0E11] border border-[#EF4444] font-mono-code text-[11px] text-[#EF4444]"
-              >
-                R2 Cutscene: Loki Prunes
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => apiPost('/api/admin/civil-war', null, 'Civil War Siren triggered!')}
-                className="py-1.5 rounded bg-[#181B21] border border-[#F97316] font-mono-code text-[11px] text-[#F97316]"
-              >
-                Civil War Siren
-              </button>
-              <button
-                onClick={() => apiPost('/api/admin/battleworld-override', null, 'BATTLEWORLD OVERRIDE LOCKED!')}
-                className="py-1.5 rounded bg-[#EAB308] text-[#050505] font-mono-code text-[11px] font-bold"
-              >
-                BATTLEWORLD OVERRIDE
-              </button>
-            </div>
+            <button
+              onClick={() => apiPost('/api/admin/battleworld-override', null, 'BATTLEWORLD OVERRIDE LOCKED!')}
+              className="w-full py-2 rounded bg-[#EAB308] text-[#050505] font-mono-code text-xs font-bold uppercase"
+            >
+              BATTLEWORLD OVERRIDE
+            </button>
           </div>
         </div>
       </div>
@@ -750,16 +760,6 @@ export default function AdminConsole() {
                     >
                       <ShieldAlert className="w-3.5 h-3.5 inline" />
                     </button>
-                    <button
-                      onClick={async () => {
-                        await fetch(`/api/admin/teams/${t.id}`, { method: 'DELETE' });
-                        notify(`Removed ${t.team_name}`);
-                      }}
-                      className="px-2 py-1 rounded bg-[#090D16] border border-[#1E293B] text-[#94A3B8] hover:text-[#EF4444]"
-                      title="Delete Team"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 inline" />
-                    </button>
                   </td>
                 </tr>
               );
@@ -772,27 +772,44 @@ export default function AdminConsole() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3">
           <h2 className="font-shield text-lg font-bold uppercase text-white inline-flex items-center gap-2">
-            <Award className="w-5 h-5 text-[#EAB308]" /> Central Server Podium Verification (1st–3rd)
+            <Award className="w-5 h-5 text-[#EAB308]" /> ESP32 Relic Check-In — Podium (1st–3rd)
           </h2>
           <div className="grid grid-cols-3 gap-2">
             {podium.map((p) => (
               <div key={p.place} className="p-3 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs">
                 <div className="text-[#EAB308] font-bold">Place #{p.place}</div>
-                <div className="text-white mt-1">{p.team_name || 'Empty'}</div>
-                <div className="text-[10px] text-[#94A3B8]">{p.verified_at || 'Awaiting USB'}</div>
+                <div className="text-white mt-1 truncate">{p.team_name || 'Empty'}</div>
+                <div className="text-[10px] text-[#2DD4BF]">
+                  {p.sailboat_number ? `BOAT #${p.sailboat_number}` : p.usb_serial || 'No Boat #'}
+                </div>
+                <div className="text-[10px] text-[#94A3B8]">{p.verified_at || 'Awaiting ESP32'}</div>
               </div>
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
             <select
+              value={podBoat}
+              onChange={(e) => {
+                setPodBoat(e.target.value);
+                setPodUsb(`ESP32-BOAT-0${e.target.value}`);
+              }}
+              className="px-2 py-1.5 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs text-[#2DD4BF]"
+            >
+              {[1, 2, 3, 4, 5].map((b) => (
+                <option key={b} value={String(b)}>
+                  Lifeboat #{b}
+                </option>
+              ))}
+            </select>
+            <select
               value={podTeamId}
               onChange={(e) => setPodTeamId(e.target.value)}
               className="flex-1 px-2 py-1.5 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs"
             >
-              <option value="">Select Finalist Team</option>
+              <option value="">Auto-match by Boat #</option>
               {teams.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.team_name} ({t.team_code})
+                  {t.team_name} ({t.team_code}){t.sailboat_number ? ` • Boat #${t.sailboat_number}` : ''}
                 </option>
               ))}
             </select>
@@ -800,8 +817,8 @@ export default function AdminConsole() {
               type="text"
               value={podKey}
               onChange={(e) => setPodKey(e.target.value)}
-              placeholder="DOOM-4994"
-              className="w-28 px-2 py-1.5 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs text-white"
+              placeholder="DOOM-XXXX (opt)"
+              className="w-32 px-2 py-1.5 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs text-white"
             />
             <input
               type="text"
@@ -812,25 +829,25 @@ export default function AdminConsole() {
             />
             <button
               onClick={() => {
-                if (podTeamId) {
-                  apiPost(
-                    '/api/podium/verify',
-                    { team_id: Number(podTeamId), level3_key: podKey, usb_serial: podUsb },
-                    'Podium place verified!'
-                  );
-                }
+                const body = {
+                  lifeboat_number: Number(podBoat),
+                  usb_serial: podUsb || `ESP32-BOAT-0${podBoat}`,
+                };
+                if (podTeamId) body.team_id = Number(podTeamId);
+                if (podKey.trim()) body.level3_key = podKey.trim();
+                apiPost('/api/podium/verify', body, 'ESP32 Check-In recorded!');
               }}
               className="px-3 py-1.5 rounded bg-[#EAB308] text-[#050505] font-mono-code text-xs font-bold"
             >
-              Verify USB
+              Log ESP32
             </button>
           </div>
         </div>
 
         <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3">
-          <h2 className="font-shield text-lg font-bold uppercase text-white">Standalone HTTPS Tracker URL (QR Target)</h2>
+          <h2 className="font-shield text-lg font-bold uppercase text-white">Standalone Tracker URL (QR Target)</h2>
           <p className="text-xs text-[#94A3B8]">
-            Mobile browsers require HTTPS for Web Bluetooth. Set the HTTPS origin where `tracker/` is hosted so Round 4 QR codes point there.
+            Round 4 QR codes link straight to this URL (no lock codes or BLE required — participants just enter their Sailboat Number).
           </p>
           <div className="flex gap-2">
             <input
@@ -935,6 +952,17 @@ export default function AdminConsole() {
               })}
             </div>
             <div className="flex flex-wrap justify-end gap-3 pt-2">
+              <button
+                onClick={() => {
+                  if (window.confirm('Clear all current system assignments without removing teams?')) {
+                    apiPost('/api/admin/clear-systems', null, 'System assignments cleared.');
+                  }
+                }}
+                disabled={!!busyLabel}
+                className="px-4 py-2 rounded bg-[#090D16] border border-[#F59E0B] font-mono-code text-xs text-[#F59E0B] uppercase disabled:opacity-50"
+              >
+                Clear Assignments
+              </button>
               <button
                 onClick={() => setAssignModalOpen(false)}
                 className="px-4 py-2 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs text-[#94A3B8]"

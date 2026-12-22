@@ -5,6 +5,7 @@ import hmac
 import io
 import json
 import random
+import re
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -40,7 +41,26 @@ from config import (
     SYSTEM_MIN,
     TRACKER_DIR,
 )
-from database import _lock, enqueue_db_sync, flush_and_close_pool, init_db, store
+from database import (
+    IST,
+    SEED_REAL_TEAMS,
+    SEED_TEST_TEAMS,
+    _lock,
+    build_team_rows,
+    enqueue_db_sync,
+    flush_and_close_pool,
+    format_ist,
+    init_db,
+    store,
+)
+
+
+def is_valid_doom_key(val: str) -> bool:
+    m = re.match(r"^DOOM-(\d{4})$", (val or "").strip().upper())
+    if not m:
+        return False
+    digits = [int(c) for c in m.group(1)]
+    return digits[0] == digits[3] and sum(digits) == 26
 from ws_manager import manager
 
 app = FastAPI(title="Avengers Doomsday — Battleworld Protocol Server")
@@ -102,13 +122,16 @@ def require_admin(admin_token: Optional[str] = Cookie(default=None), request: Re
 def extract_ip_and_system(request: Request) -> tuple[str, Optional[str], bool]:
     forwarded = request.headers.get("X-Forwarded-For")
     ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "127.0.0.1")
+    if ip.startswith("::ffff:"):
+        ip = ip[7:]
     is_local = ip in ("127.0.0.1", "::1", "localhost")
     sys_num = None
-    parts = ip.split(".")
-    if len(parts) == 4 and parts[-1].isdigit():
-        octet = int(parts[-1])
-        if 1 <= octet <= 254:
-            sys_num = f"{octet:02d}"
+    if not is_local:
+        parts = ip.split(".")
+        if len(parts) == 4 and parts[-1].isdigit():
+            octet = int(parts[-1])
+            if 1 <= octet <= 254:
+                sys_num = f"{octet:02d}"
     return ip, sys_num, is_local
 
 
@@ -273,7 +296,8 @@ class TrackerConfigReq(BaseModel):
 class PodiumVerifyReq(BaseModel):
     team_code: Optional[str] = None
     team_id: Optional[int] = None
-    level3_key: str
+    lifeboat_number: Optional[int] = None
+    level3_key: str = ""
     usb_serial: str = "ESP32-RELIC-01"
     central_key: str = CENTRAL_SERVER_KEY
 
@@ -457,9 +481,14 @@ async def submit_flag(req: FlagSubmitReq):
                         detail=f"Sequential lock: solve {track_ids[idx - 1]} before {req.task_id}.",
                     )
 
-        submitted = task["answer"].strip() if req.auto_solve else req.flag.strip()
+        submitted = req.flag.strip()
         expected = task["answer"].strip()
-        if submitted.lower() != expected.lower():
+        is_match = (
+            is_valid_doom_key(submitted)
+            if req.task_id == "4.3"
+            else submitted.lower() == expected.lower()
+        )
+        if not is_match:
             attempts = store.wrong_attempts.get((req.team_id, req.task_id), 0) + 1
             store.wrong_attempts[(req.team_id, req.task_id)] = attempts
             enqueue_db_sync(
@@ -666,7 +695,7 @@ async def submit_flag(req: FlagSubmitReq):
                     )
                     r3_auto_end_payload = {
                         "type": "R3_END_CUTSCENE",
-                        "voice": "/static/media/doom_r3_end.mp3",
+                        "voice": "/static/media/zemo_r3_end.mp3",
                         "survivors": survivor_names,
                         "stranded": stranded_names,
                     }
@@ -697,21 +726,39 @@ def get_team_qr(team_id: int):
         team = store.teams.get(team_id)
         if not team:
             raise HTTPException(status_code=404, detail="Team not found")
-        boat_num = team.get("sailboat_number") or ((team["id"] - 1) % 5) + 1
-        sb = store.sailboats.get(boat_num, {})
-        ble_uuid = sb.get("ble_service_uuid") or "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
-        base_url = store.event_state["tracker_base_url"].rstrip("/")
-        url = (
-            f"{base_url}/?team={team['team_code']}"
-            f"&boat={boat_num}"
-            f"&passcode={team['activation_passcode']}"
-            f"&uuid={ble_uuid}"
-            f"&key=DOOM-4994"
-        )
+        url = (store.event_state.get("tracker_base_url") or "https://doomtracker123.vercel.app").rstrip("/")
     img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage)
     buf = io.BytesIO()
     img.save(buf)
     return Response(content=buf.getvalue(), media_type="image/svg+xml")
+
+
+@app.get("/api/team-target")
+def get_team_target(boat: Optional[int] = None, team: Optional[str] = None):
+    with _lock:
+        resolved_boat = boat
+        matched_team = None
+        if team:
+            tcode = team.strip().upper()
+            matched_team = next((t for t in store.teams.values() if t["team_code"] == tcode), None)
+            if matched_team and matched_team.get("sailboat_number"):
+                resolved_boat = int(matched_team["sailboat_number"])
+        if not resolved_boat or not (1 <= resolved_boat <= 5):
+            raise HTTPException(status_code=400, detail="Valid sailboat number (1-5) required")
+        sb = store.sailboats.get(resolved_boat, {})
+        lat = sb.get("target_lat")
+        lng = sb.get("target_lng")
+        registered = lat is not None and lng is not None
+        return {
+            "ok": True,
+            "sailboat_number": resolved_boat,
+            "registered": registered,
+            "target_lat": lat if registered else None,
+            "target_lng": lng if registered else None,
+            "message": None if registered else "Location not registered",
+            "team_code": matched_team["team_code"] if matched_team else f"BOAT-{resolved_boat:02d}",
+            "team_name": matched_team["team_name"] if matched_team else None,
+        }
 
 
 @app.get("/api/projector/state")
@@ -767,117 +814,111 @@ async def admin_ping_systems(_: bool = Depends(require_admin)):
 
 @app.post("/api/admin/teams")
 async def admin_create_team(req: TeamCreateReq, _: bool = Depends(require_admin)):
-    with _lock:
-        tid = store.next_team_id
-        store.next_team_id += 1
-        team_code = store.generate_team_code()
-        pin = store.generate_pin()
-        passcode = store.generate_passcode()
-        new_team = {
-            "id": tid,
-            "team_code": team_code,
-            "team_name": req.team_name.strip(),
-            "member_1": req.member_1.strip(),
-            "member_2": req.member_2.strip(),
-            "pin": pin,
-            "system_number": None,
-            "last_ip": "",
-            "faction": "unassigned",
-            "status": "active",
-            "score_r1": 0,
-            "score_r2": 0,
-            "score_r3": 0,
-            "score_comp": 0,
-            "r4_level": 0,
-            "tracer_unlocked": False,
-            "activation_passcode": passcode,
-            "sailboat_number": None,
-            "current_task_id": "",
-            "task_started_at": 0.0,
-            "last_solve_at": 0.0,
-        }
-        store.teams[tid] = new_team
-
-    enqueue_db_sync(
-        lambda conn: (
-            conn.execute(
-                "INSERT INTO teams (id, team_code, team_name, member_1, member_2, pin, activation_passcode) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (tid, team_code, new_team["team_name"], new_team["member_1"], new_team["member_2"], pin, passcode),
-            ),
-            conn.execute("SELECT setval(pg_get_serial_sequence('teams', 'id'), (SELECT COALESCE(MAX(id), 1) FROM teams))"),
-        )
-    )
-    await broadcast_full_state()
-    return {"ok": True, "team": new_team}
+    raise HTTPException(status_code=403, detail="Fixed roster — adding teams is disabled.")
 
 
 @app.post("/api/admin/teams/bulk-csv")
 async def admin_bulk_csv(file: UploadFile = File(...), _: bool = Depends(require_admin)):
-    raw = (await file.read()).decode("utf-8-sig")
-    reader = csv.DictReader(io.StringIO(raw))
-    inserted_rows = []
-    with _lock:
-        for row in reader:
-            tname = (row.get("Team Name") or row.get("team_name") or "").strip()
-            m1 = (row.get("Member 1") or row.get("member_1") or "").strip()
-            m2 = (row.get("Member 2") or row.get("member_2") or "").strip()
-            if not tname or not m1:
-                continue
-            tid = store.next_team_id
-            store.next_team_id += 1
-            team_code = store.generate_team_code()
-            pin = store.generate_pin()
-            passcode = store.generate_passcode()
-            store.teams[tid] = {
-                "id": tid,
-                "team_code": team_code,
-                "team_name": tname,
-                "member_1": m1,
-                "member_2": m2,
-                "pin": pin,
-                "system_number": None,
-                "last_ip": "",
-                "faction": "unassigned",
-                "status": "active",
-                "score_r1": 0,
-                "score_r2": 0,
-                "score_r3": 0,
-                "score_comp": 0,
-                "r4_level": 0,
-                "tracer_unlocked": False,
-                "activation_passcode": passcode,
-                "sailboat_number": None,
-                "current_task_id": "",
-                "task_started_at": 0.0,
-                "last_solve_at": 0.0,
-            }
-            inserted_rows.append((tid, team_code, tname, m1, m2, pin, passcode))
-
-    if inserted_rows:
-        enqueue_db_sync(
-            lambda conn: (
-                conn.cursor().executemany(
-                    "INSERT INTO teams (id, team_code, team_name, member_1, member_2, pin, activation_passcode) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    inserted_rows,
-                ),
-                conn.execute("SELECT setval(pg_get_serial_sequence('teams', 'id'), (SELECT COALESCE(MAX(id), 1) FROM teams))"),
-            )
-        )
-    await broadcast_full_state()
-    return {"ok": True, "added": len(inserted_rows)}
+    raise HTTPException(status_code=403, detail="Fixed roster — bulk CSV import is disabled.")
 
 
 @app.delete("/api/admin/teams/{team_id}")
 async def admin_delete_team(team_id: int, _: bool = Depends(require_admin)):
+    raise HTTPException(status_code=403, detail="Fixed roster — deleting teams is disabled.")
+
+
+@app.post("/api/admin/clear-systems")
+async def admin_clear_systems(_: bool = Depends(require_admin)):
     with _lock:
-        store.teams.pop(team_id, None)
-        for k in [k for k in store.submissions if k[0] == team_id]:
-            store.submissions.pop(k, None)
-        for k in [k for k in store.wrong_attempts if k[0] == team_id]:
-            store.wrong_attempts.pop(k, None)
-    enqueue_db_sync(lambda conn: conn.execute("DELETE FROM teams WHERE id = %s", (team_id,)))
+        for t in store.teams.values():
+            t["system_number"] = None
+    enqueue_db_sync(lambda conn: conn.execute("UPDATE teams SET system_number = NULL"))
     await broadcast_full_state()
     return {"ok": True}
+
+
+def _switch_roster_mode(testing_mode: bool):
+    now = time.time()
+    if testing_mode:
+        new_rows = build_team_rows(SEED_TEST_TEAMS, prefix="TEST", fixed_pins=["1111", "2222"])
+    else:
+        new_rows = build_team_rows(SEED_REAL_TEAMS, prefix="TEAM")
+
+    with _lock:
+        store.teams.clear()
+        for r in new_rows:
+            store.teams[r["id"]] = r
+        store.next_team_id = len(new_rows) + 1
+        store.submissions.clear()
+        store.wrong_attempts.clear()
+        for p in store.podium:
+            p.update({"team_id": None, "team_name": None, "sailboat_number": None, "usb_serial": None, "level3_key": None, "verified_at": None})
+        store.event_state.update(
+            {
+                "booted": False,
+                "current_round": 0,
+                "round_status": "standby",
+                "timer_remaining": 2100,
+                "timer_updated_at": now,
+                "draft_doom_revealed": False,
+                "draft_avengers_revealed": False,
+                "draft_phase": None,
+                "surge_active": False,
+                "surge_winner": None,
+                "elimination_outcome": None,
+                "r2_elim_phase": None,
+                "r2_mvp_ids": [],
+                "civil_war_active": False,
+                "battleworld_override": False,
+                "excluded_systems": [],
+                "testing_mode": testing_mode,
+            }
+        )
+
+    db_tuples = [
+        (r["id"], r["team_code"], r["team_name"], r["member_1"], r["member_2"], r["pin"], r["activation_passcode"])
+        for r in new_rows
+    ]
+    tm_int = 1 if testing_mode else 0
+    enqueue_db_sync(
+        lambda conn: (
+            conn.execute("TRUNCATE TABLE submissions, compensation_logs, wrong_attempts, teams RESTART IDENTITY CASCADE"),
+            conn.cursor().executemany(
+                "INSERT INTO teams (id, team_code, team_name, member_1, member_2, pin, activation_passcode) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                db_tuples,
+            ),
+            conn.execute("SELECT setval(pg_get_serial_sequence('teams', 'id'), (SELECT COALESCE(MAX(id), 1) FROM teams))"),
+            conn.execute("UPDATE podium SET team_id = NULL, team_name = NULL, sailboat_number = NULL, usb_serial = NULL, level3_key = NULL, verified_at = NULL"),
+            conn.execute(
+                """
+                UPDATE event_state SET
+                    booted = 0, current_round = 0, round_status = 'standby',
+                    timer_remaining = 2100, timer_updated_at = %s,
+                    draft_doom_revealed = 0, draft_avengers_revealed = 0,
+                    surge_active = 0, surge_winner = NULL, elimination_outcome = NULL,
+                    civil_war_active = 0, battleworld_override = 0, excluded_systems = '[]',
+                    testing_mode = %s
+                WHERE id = 1
+                """,
+                (now, tm_int),
+            ),
+        )
+    )
+    return len(new_rows)
+
+
+@app.post("/api/admin/testing-mode/enter")
+async def admin_enter_testing_mode(_: bool = Depends(require_admin)):
+    count = _switch_roster_mode(testing_mode=True)
+    await broadcast_full_state()
+    return {"ok": True, "testing_mode": True, "teams_count": count}
+
+
+@app.post("/api/admin/testing-mode/exit")
+async def admin_exit_testing_mode(_: bool = Depends(require_admin)):
+    count = _switch_roster_mode(testing_mode=False)
+    await broadcast_full_state()
+    return {"ok": True, "testing_mode": False, "teams_count": count}
 
 
 @app.post("/api/admin/assign-systems")
@@ -1094,7 +1135,7 @@ async def admin_round_control(req: RoundControlReq, _: bool = Depends(require_ad
                 await manager.broadcast_projector(
                     {
                         "type": "R3_END_CUTSCENE",
-                        "voice": "/static/media/doom_r3_end.mp3",
+                        "voice": "/static/media/zemo_r3_end.mp3",
                         "survivors": survivor_names,
                         "stranded": stranded_names,
                     }
@@ -1441,10 +1482,11 @@ async def admin_tracker_config(req: TrackerConfigReq, _: bool = Depends(require_
 
 @app.post("/api/podium/verify")
 async def verify_podium(req: PodiumVerifyReq):
-    if req.central_key != CENTRAL_SERVER_KEY:
+    if req.central_key not in (CENTRAL_SERVER_KEY, "RELIC_HW_TOKEN_2026"):
         raise HTTPException(status_code=403, detail="Invalid Central Server hardware key")
-    if req.level3_key.strip().upper() != "DOOM-4994":
-        raise HTTPException(status_code=400, detail="Invalid Level 3 Hidden Key (expected DOOM-4994)")
+    key_up = (req.level3_key or "").strip().upper()
+    if key_up and not is_valid_doom_key(key_up):
+        raise HTTPException(status_code=400, detail="Invalid Level 3 Hidden Key (must match relic_leftover.py rules, e.g. DOOM-4994)")
 
     with _lock:
         team = None
@@ -1453,24 +1495,39 @@ async def verify_podium(req: PodiumVerifyReq):
         elif req.team_code:
             tcode = req.team_code.strip().upper()
             team = next((t for t in store.teams.values() if t["team_code"] == tcode), None)
+        elif req.lifeboat_number:
+            team = next(
+                (t for t in store.teams.values() if t.get("sailboat_number") == req.lifeboat_number),
+                None,
+            )
+            if not team:
+                finalists = [
+                    t for t in store.get_teams_serialized()
+                    if t["status"] not in ("eliminated", "stranded", "disqualified")
+                ]
+                idx = req.lifeboat_number - 1
+                if 0 <= idx < len(finalists):
+                    team = finalists[idx]
         if not team:
-            raise HTTPException(status_code=404, detail="Team not found")
+            raise HTTPException(status_code=404, detail="Team / Lifeboat not found")
 
+        boat_num = req.lifeboat_number or team.get("sailboat_number")
         for slot in store.podium:
             if slot["team_id"] == team["id"]:
-                return {"ok": True, "place": slot["place"], "already_verified": True}
+                return {"ok": True, "place": slot["place"], "already_verified": True, "team_name": team["team_name"], "sailboat_number": boat_num}
 
         slot = next((s for s in store.podium if s["team_id"] is None), None)
         if not slot:
             raise HTTPException(status_code=400, detail="All 3 podium places are already locked!")
 
         place = slot["place"]
-        now_str = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
-        key_up = req.level3_key.strip().upper()
+        now_str = format_ist()
+        final_key = key_up or "ESP32-VERIFIED"
         slot["team_id"] = team["id"]
         slot["team_name"] = team["team_name"]
+        slot["sailboat_number"] = boat_num
         slot["usb_serial"] = req.usb_serial
-        slot["level3_key"] = key_up
+        slot["level3_key"] = final_key
         slot["verified_at"] = now_str
 
         auto_finale = all(s["team_id"] is not None for s in store.podium)
@@ -1481,8 +1538,8 @@ async def verify_podium(req: PodiumVerifyReq):
     enqueue_db_sync(
         lambda conn: (
             conn.execute(
-                "UPDATE podium SET team_id = %s, team_name = %s, usb_serial = %s, level3_key = %s, verified_at = %s WHERE place = %s",
-                (team["id"], team["team_name"], req.usb_serial, key_up, now_str, place),
+                "UPDATE podium SET team_id = %s, team_name = %s, sailboat_number = %s, usb_serial = %s, level3_key = %s, verified_at = %s WHERE place = %s",
+                (team["id"], team["team_name"], boat_num, req.usb_serial, final_key, now_str, place),
             ),
             conn.execute("UPDATE event_state SET battleworld_override = 1, round_status = 'finale' WHERE id = 1")
             if auto_finale
@@ -1490,7 +1547,7 @@ async def verify_podium(req: PodiumVerifyReq):
         )
     )
     await broadcast_full_state()
-    return {"ok": True, "place": place}
+    return {"ok": True, "place": place, "team_name": team["team_name"], "sailboat_number": boat_num, "verified_at": now_str}
 
 
 @app.post("/api/projector/draft-next")
@@ -1637,7 +1694,7 @@ async def admin_reset_event(_: bool = Depends(require_admin)):
         store.submissions.clear()
         store.wrong_attempts.clear()
         for p in store.podium:
-            p.update({"team_id": None, "team_name": None, "usb_serial": None, "level3_key": None, "verified_at": None})
+            p.update({"team_id": None, "team_name": None, "sailboat_number": None, "usb_serial": None, "level3_key": None, "verified_at": None})
 
     enqueue_db_sync(
         lambda conn: (
@@ -1662,7 +1719,7 @@ async def admin_reset_event(_: bool = Depends(require_admin)):
             conn.execute("DELETE FROM submissions"),
             conn.execute("DELETE FROM wrong_attempts"),
             conn.execute("DELETE FROM compensation_logs"),
-            conn.execute("UPDATE podium SET team_id = NULL, team_name = NULL, usb_serial = NULL, level3_key = NULL, verified_at = NULL"),
+            conn.execute("UPDATE podium SET team_id = NULL, team_name = NULL, sailboat_number = NULL, usb_serial = NULL, level3_key = NULL, verified_at = NULL"),
         )
     )
     await broadcast_full_state()
@@ -1677,7 +1734,7 @@ async def admin_wipe_db(_: bool = Depends(require_admin)):
         store.wrong_attempts.clear()
         store.next_team_id = 1
         for p in store.podium:
-            p.update({"team_id": None, "team_name": None, "usb_serial": None, "level3_key": None, "verified_at": None})
+            p.update({"team_id": None, "team_name": None, "sailboat_number": None, "usb_serial": None, "level3_key": None, "verified_at": None})
         store.event_state.update(
             {
                 "booted": False,
@@ -1698,7 +1755,7 @@ async def admin_wipe_db(_: bool = Depends(require_admin)):
     enqueue_db_sync(
         lambda conn: (
             conn.execute("TRUNCATE TABLE submissions, compensation_logs, wrong_attempts, teams RESTART IDENTITY CASCADE"),
-            conn.execute("UPDATE podium SET team_id = NULL, team_name = NULL, usb_serial = NULL, level3_key = NULL, verified_at = NULL"),
+            conn.execute("UPDATE podium SET team_id = NULL, team_name = NULL, sailboat_number = NULL, usb_serial = NULL, level3_key = NULL, verified_at = NULL"),
             conn.execute(
                 """
                 UPDATE event_state SET
@@ -1723,6 +1780,8 @@ async def ws_team(websocket: WebSocket, system_number: str):
     sys_key = system_number.zfill(2) if system_number.isdigit() else system_number
     forwarded = websocket.headers.get("x-forwarded-for")
     ip = forwarded.split(",")[0].strip() if forwarded else (websocket.client.host if websocket.client else "")
+    if ip.startswith("::ffff:"):
+        ip = ip[7:]
 
     await manager.connect_team(sys_key, websocket, ip=ip)
     matched_init = None
@@ -1763,8 +1822,9 @@ async def ws_team(websocket: WebSocket, system_number: str):
                 try:
                     data = json.loads(raw)
                     if data.get("type") == "TIME_SYNC":
+                        now_ts = time.time()
                         await websocket.send_json(
-                            {"type": "TIME_SYNC_RES", "t0": data.get("t0"), "server_now": time.time()}
+                            {"type": "TIME_SYNC_RES", "t0": data.get("t0"), "server_now": now_ts, "server_ist": format_ist(now_ts)}
                         )
                 except Exception:
                     pass
@@ -1796,8 +1856,9 @@ async def ws_projector(websocket: WebSocket):
                 try:
                     data = json.loads(raw)
                     if data.get("type") == "TIME_SYNC":
+                        now_ts = time.time()
                         await websocket.send_json(
-                            {"type": "TIME_SYNC_RES", "t0": data.get("t0"), "server_now": time.time()}
+                            {"type": "TIME_SYNC_RES", "t0": data.get("t0"), "server_now": now_ts, "server_ist": format_ist(now_ts)}
                         )
                 except Exception:
                     pass
@@ -1832,8 +1893,9 @@ async def ws_admin(websocket: WebSocket):
                 try:
                     data = json.loads(raw)
                     if data.get("type") == "TIME_SYNC":
+                        now_ts = time.time()
                         await websocket.send_json(
-                            {"type": "TIME_SYNC_RES", "t0": data.get("t0"), "server_now": time.time()}
+                            {"type": "TIME_SYNC_RES", "t0": data.get("t0"), "server_now": now_ts, "server_ist": format_ist(now_ts)}
                         )
                 except Exception:
                     pass
