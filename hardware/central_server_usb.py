@@ -8,6 +8,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 
 SERVER_URL = os.getenv("DOOM_SERVER_URL", "http://127.0.0.1:8000")
@@ -36,6 +37,14 @@ def verify_lifeboat_podium(lifeboat_number: int, usb_serial: str, level3_key: st
                 f"locked Place #{data.get('place')} at {data.get('verified_at', 'IST')}!"
             )
             return True
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="ignore")
+        try:
+            detail = json.loads(err_body).get("detail", err_body)
+        except Exception:
+            detail = err_body or str(exc)
+        print(f"[ERROR] Verification failed ({exc.code}): {detail}")
+        return False
     except Exception as exc:
         print(f"[ERROR] Verification failed: {exc}")
         return False

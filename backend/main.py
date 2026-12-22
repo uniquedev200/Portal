@@ -1509,6 +1509,9 @@ async def verify_podium(req: PodiumVerifyReq):
                 idx = req.lifeboat_number - 1
                 if 0 <= idx < len(finalists):
                     team = finalists[idx]
+                elif store.event_state.get("testing_mode") and finalists:
+                    podium_ids = {s["team_id"] for s in store.podium if s["team_id"]}
+                    team = next((f for f in finalists if f["id"] not in podium_ids), finalists[idx % len(finalists)])
         if not team:
             raise HTTPException(status_code=404, detail="Team / Lifeboat not found")
 
