@@ -481,7 +481,8 @@ async def submit_flag(req: FlagSubmitReq):
                         detail=f"Sequential lock: solve {track_ids[idx - 1]} before {req.task_id}.",
                     )
 
-        submitted = req.flag.strip()
+        allow_auto = bool(req.auto_solve and store.event_state.get("testing_mode"))
+        submitted = task["answer"].strip() if allow_auto else req.flag.strip()
         expected = task["answer"].strip()
         is_match = (
             is_valid_doom_key(submitted)

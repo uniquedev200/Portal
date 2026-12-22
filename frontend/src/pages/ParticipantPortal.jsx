@@ -259,17 +259,18 @@ export default function ParticipantPortal() {
     }
   };
 
-  const submitFlag = async (e, overrideTaskId = null, overrideFlag = null) => {
+  const submitFlag = async (e, overrideTaskId = null, overrideFlag = null, autoSolve = false) => {
     if (e) e.preventDefault();
     const tid = overrideTaskId || selectedTaskId;
-    const val = (overrideFlag !== null ? overrideFlag : flagInput).trim();
-    if (!team || !tid || !val) return;
+    const allowAuto = Boolean(autoSolve && eventState?.testing_mode);
+    const val = allowAuto ? '' : (overrideFlag !== null ? overrideFlag : flagInput).trim();
+    if (!team || !tid || (!allowAuto && !val)) return;
     setSubmitting(true);
     try {
       const res = await fetch('/api/submit-flag', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ team_id: team.id, task_id: tid, flag: val }),
+        body: JSON.stringify({ team_id: team.id, task_id: tid, flag: val, auto_solve: allowAuto }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -918,6 +919,16 @@ export default function ParticipantPortal() {
                     >
                       Verify Level {item.lvl}
                     </button>
+                    {eventState?.testing_mode && (
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => submitFlag(null, item.id, '', true)}
+                        className="px-3 py-1.5 rounded bg-[#0A1114] border border-[#F59E0B] text-[#F59E0B] font-mono-code text-xs font-semibold"
+                      >
+                        Test: Auto-Solve
+                      </button>
+                    )}
                   </form>
                 )}
               </div>
@@ -1088,6 +1099,21 @@ export default function ParticipantPortal() {
                   >
                     {solvedSet.has(activeTask.id) ? 'Solved' : 'Verify Flag'}
                   </button>
+                  {eventState?.testing_mode && (
+                    <button
+                      type="button"
+                      disabled={
+                        submitting ||
+                        solvedSet.has(activeTask.id) ||
+                        eventState.round_status !== 'running' ||
+                        timerDisplay <= 0
+                      }
+                      onClick={() => submitFlag(null, activeTask.id, '', true)}
+                      className="px-3.5 py-2 rounded bg-[var(--surface)] border border-[#F59E0B] text-[#F59E0B] font-mono-code text-xs font-semibold uppercase tracking-wider disabled:opacity-50"
+                    >
+                      Test: Auto-Solve
+                    </button>
+                  )}
                 </div>
                 {flagMsg && (
                   <div className={`text-xs font-mono-code ${flagMsg.ok ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
