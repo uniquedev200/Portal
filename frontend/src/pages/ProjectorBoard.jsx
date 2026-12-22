@@ -12,7 +12,7 @@ import {
   YggdrasilTree,
 } from '../components/Emblems';
 import { formatTimer, playAlertTone } from '../utils/audio';
-import { useSyncedTimer } from '../utils/useSyncedTimer';
+import { useSyncedIstClock, useSyncedTimer } from '../utils/useSyncedTimer';
 
 export default function ProjectorBoard() {
   const [eventState, setEventState] = useState(null);
@@ -21,6 +21,7 @@ export default function ProjectorBoard() {
   const [r2Meta, setR2Meta] = useState({ avengers_total: 0, doom_total: 0, tether_team_ids: [] });
   const [clockOffset, setClockOffset] = useState(null);
   const timerDisplay = useSyncedTimer(eventState, clockOffset);
+  const istClock = useSyncedIstClock(eventState, clockOffset);
   const [cutscene, setCutscene] = useState(null);
   const [videoFailed, setVideoFailed] = useState(false);
   const [videoMuted, setVideoMuted] = useState(false);
@@ -328,7 +329,7 @@ export default function ProjectorBoard() {
             </div>
           )}
           {videoFailed && (
-            <div className="space-y-6 max-w-4xl w-full relative">
+            <div className="space-y-6 max-w-4xl w-full relative max-h-[82vh] overflow-y-auto px-2">
               {cutscene.voice && (
                 <audio
                   key={cutscene.voice}
@@ -611,21 +612,7 @@ export default function ProjectorBoard() {
                     }}
                     className="px-4 py-1.5 rounded bg-[#10B981] text-[#050505] font-mono-code text-xs font-bold uppercase"
                   >
-                    {cutscene.kind === 'civil_war'
-                      ? 'Start Round 3 Now'
-                      : cutscene.kind === 'r4_ultron'
-                      ? 'Start Round 4 Now'
-                      : cutscene.kind === 'r3_end_zemo'
-                      ? 'Finish Round 3 Finale'
-                      : cutscene.kind === 'r2_elim_loki'
-                      ? 'Next: Stark Lifeboat Rescue'
-                      : cutscene.kind === 'r2_elim_doom_delete'
-                      ? 'Reveal Spared MVPs Now'
-                      : cutscene.kind.startsWith('r2_elim_')
-                      ? 'Finish Round 2 Finale'
-                      : cutscene.phase === 'doom'
-                      ? 'Next: Iron Man Draft'
-                      : 'Start Round 2 Now'}
+                    Continue
                   </button>
                 </div>
               )}
@@ -642,20 +629,20 @@ export default function ProjectorBoard() {
       )}
 
       {/* Top Projector Header */}
-      <header className="flex items-center justify-between pb-4 border-b border-[var(--border)]">
-        <div className="flex items-center gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+        <div className="flex items-center gap-4 min-w-0">
           {eventState.battleworld_override ? (
-            <BattleworldCrest className="w-12 h-12 text-[#EAB308]" />
+            <BattleworldCrest className="w-12 h-12 text-[#EAB308] shrink-0" />
           ) : eventState.current_round === 3 ? (
-            <CivilWarEmblem className="w-10 h-10 text-[#E2E8F0]" />
+            <CivilWarEmblem className="w-10 h-10 text-[#E2E8F0] shrink-0" />
           ) : (
-            <ShieldEmblem className="w-11 h-11 text-[#38BDF8]" />
+            <ShieldEmblem className="w-11 h-11 text-[#38BDF8] shrink-0" />
           )}
-          <div>
+          <div className="min-w-0">
             <div className="font-mono-code text-xs uppercase tracking-widest text-[var(--accent)]">
               Avengers Doomsday • Main Projector Telemetry
             </div>
-            <h1 className="text-3xl font-bold uppercase text-white" style={{ fontFamily: 'var(--font-head)' }}>
+            <h1 className="text-2xl sm:text-3xl font-bold uppercase text-white break-words" style={{ fontFamily: 'var(--font-head)' }}>
               {eventState.battleworld_override
                 ? 'BATTLEWORLD OVERRIDE — FINAL PODIUM'
                 : eventState.current_round === 0
@@ -671,11 +658,17 @@ export default function ProjectorBoard() {
           </div>
         </div>
 
-        <div className="px-5 py-2.5 rounded bg-[var(--surface)] border border-[var(--border)] text-right">
-          <div className="text-[11px] uppercase tracking-wider text-[var(--muted)]">
-            {eventState.round_status.toUpperCase()}
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="px-4 py-2.5 rounded bg-[var(--surface)] border border-[var(--border)] text-right">
+            <div className="text-[11px] uppercase tracking-wider text-[var(--muted)]">SERVER CLOCK</div>
+            <div className="font-mono-code text-lg font-bold text-[#38BDF8]">{istClock}</div>
           </div>
-          <div className="font-mono-code text-3xl font-bold text-white">{formatTimer(timerDisplay)}</div>
+          <div className="px-5 py-2.5 rounded bg-[var(--surface)] border border-[var(--border)] text-right">
+            <div className="text-[11px] uppercase tracking-wider text-[var(--muted)]">
+              {eventState.round_status.toUpperCase()}
+            </div>
+            <div className="font-mono-code text-3xl font-bold text-white">{formatTimer(timerDisplay)}</div>
+          </div>
         </div>
       </header>
 

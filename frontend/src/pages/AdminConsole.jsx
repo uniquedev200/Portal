@@ -15,7 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { formatStuck, formatTimer } from '../utils/audio';
-import { useSyncedTimer } from '../utils/useSyncedTimer';
+import { useSyncedIstClock, useSyncedTimer } from '../utils/useSyncedTimer';
 
 export default function AdminConsole() {
   const [authed, setAuthed] = useState(false);
@@ -30,6 +30,7 @@ export default function AdminConsole() {
   const [sysRange, setSysRange] = useState({ min: 1, max: 60 });
   const [clockOffset, setClockOffset] = useState(null);
   const timerDisplay = useSyncedTimer(eventState, clockOffset);
+  const istClock = useSyncedIstClock(eventState, clockOffset);
   const [toast, setToast] = useState('');
   const [busyLabel, setBusyLabel] = useState('');
 
@@ -272,7 +273,7 @@ export default function AdminConsole() {
   const sysNumbers = Array.from(sysSet).sort((a, b) => Number(a) - Number(b));
 
   return (
-    <div className="min-h-screen bg-[#090D16] text-[#F1F5F9] p-4 sm:p-6 max-w-[1440px] mx-auto space-y-6">
+    <div className="min-h-screen bg-[#090D16] text-[#F1F5F9] p-4 sm:p-6 max-w-[1440px] mx-auto space-y-6 overflow-x-hidden">
       {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#1E293B]">
         <div>
@@ -299,6 +300,7 @@ export default function AdminConsole() {
             <Wifi className="w-3.5 h-3.5" /> {Object.keys(onlineSystems).length} Online
           </button>
           <div className="px-3.5 py-1.5 rounded bg-[#0F1624] border border-[#1E293B] font-mono-code text-xs">
+            <strong className="text-[#38BDF8] mr-2">{istClock}</strong>
             Round <strong className="text-[#38BDF8]">{eventState?.current_round ?? 0}</strong> •{' '}
             <strong className="text-white">{eventState?.round_status?.toUpperCase()}</strong> •{' '}
             <strong className="text-[#10B981]">{formatTimer(timerDisplay)}</strong>
@@ -397,7 +399,7 @@ export default function AdminConsole() {
       {/* Control Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* 1. Fixed Roster & System Assignment */}
-        <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3">
+        <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3 min-w-0">
           <div className="flex items-center justify-between">
             <h2 className="font-shield text-lg font-bold uppercase text-white">1. Fixed Roster ({teams.length})</h2>
             <span className="px-2 py-0.5 rounded bg-[#121815] border border-[#10B981] font-mono-code text-[10px] text-[#10B981] uppercase">
@@ -451,7 +453,7 @@ export default function AdminConsole() {
         </div>
 
         {/* 2. Round Lifecycle & Faction Draft */}
-        <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3">
+        <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3 min-w-0">
           <h2 className="font-shield text-lg font-bold uppercase text-white">2. Round Lifecycle & Draft</h2>
           <div className="space-y-2">
             {[1, 2, 3, 4].map((r) => (
@@ -518,11 +520,11 @@ export default function AdminConsole() {
             <div className="text-[11px] text-[#94A3B8] font-mono-code">
               Cutscenes play automatically with round Start / End.
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
               <select
                 value={swapA}
                 onChange={(e) => setSwapA(e.target.value)}
-                className="flex-1 px-2 py-1 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-[11px]"
+                className="flex-1 min-w-0 w-0 px-2 py-1 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-[11px] truncate"
               >
                 <option value="">Swap Team A</option>
                 {teams.map((t) => (
@@ -534,7 +536,7 @@ export default function AdminConsole() {
               <select
                 value={swapB}
                 onChange={(e) => setSwapB(e.target.value)}
-                className="flex-1 px-2 py-1 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-[11px]"
+                className="flex-1 min-w-0 w-0 px-2 py-1 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-[11px] truncate"
               >
                 <option value="">Swap Team B</option>
                 {teams.map((t) => (
@@ -558,14 +560,14 @@ export default function AdminConsole() {
         </div>
 
         {/* 3. Compensation & Live Events */}
-        <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3">
+        <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3 min-w-0">
           <h2 className="font-shield text-lg font-bold uppercase text-white">3. Compensation & Events</h2>
           <div className="space-y-2">
-            <div className="flex gap-2">
+            <div className="flex gap-2 min-w-0">
               <select
                 value={compTeamId}
                 onChange={(e) => setCompTeamId(e.target.value)}
-                className="flex-1 px-2 py-1.5 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs"
+                className="flex-1 min-w-0 w-0 px-2 py-1.5 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs truncate"
               >
                 <option value="">Select Team for Compensation</option>
                 {teams.map((t) => (
@@ -770,7 +772,7 @@ export default function AdminConsole() {
 
       {/* Central Server Podium Verification & Tracker URL */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3">
+        <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3 min-w-0">
           <h2 className="font-shield text-lg font-bold uppercase text-white inline-flex items-center gap-2">
             <Award className="w-5 h-5 text-[#EAB308]" /> ESP32 Relic Check-In — Podium (1st–3rd)
           </h2>
@@ -804,7 +806,7 @@ export default function AdminConsole() {
             <select
               value={podTeamId}
               onChange={(e) => setPodTeamId(e.target.value)}
-              className="flex-1 px-2 py-1.5 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs"
+              className="flex-1 min-w-0 px-2 py-1.5 rounded bg-[#090D16] border border-[#1E293B] font-mono-code text-xs truncate"
             >
               <option value="">Auto-match by Boat #</option>
               {teams.map((t) => (
@@ -844,7 +846,7 @@ export default function AdminConsole() {
           </div>
         </div>
 
-        <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3">
+        <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B] space-y-3 min-w-0">
           <h2 className="font-shield text-lg font-bold uppercase text-white">Standalone Tracker URL (QR Target)</h2>
           <p className="text-xs text-[#94A3B8]">
             Round 4 QR codes link straight to this URL (no lock codes or BLE required — participants just enter their Sailboat Number).

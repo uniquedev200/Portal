@@ -11,7 +11,7 @@ import {
   UltronHeadEmblem,
 } from '../components/Emblems';
 import { formatTimer, playAlertTone } from '../utils/audio';
-import { useSyncedTimer } from '../utils/useSyncedTimer';
+import { useSyncedIstClock, useSyncedTimer } from '../utils/useSyncedTimer';
 
 export default function ParticipantPortal() {
   const [ident, setIdent] = useState(null);
@@ -35,6 +35,7 @@ export default function ParticipantPortal() {
   const [surgeMsg, setSurgeMsg] = useState('');
   const [clockOffset, setClockOffset] = useState(null);
   const timerDisplay = useSyncedTimer(eventState, clockOffset);
+  const istClock = useSyncedIstClock(eventState, clockOffset);
   const [stuckSeconds, setStuckSeconds] = useState(0);
   const [wsConnected, setWsConnected] = useState(false);
 
@@ -746,30 +747,31 @@ export default function ParticipantPortal() {
       : 'Round4.zip';
 
   return (
-    <div className="min-h-screen flex flex-col max-w-6xl mx-auto px-4 sm:px-8 py-6 space-y-5">
+    <div className="min-h-screen flex flex-col max-w-6xl mx-auto px-4 sm:px-8 py-6 space-y-5 overflow-x-hidden">
       <audio ref={audioRef} className="hidden" />
 
       {/* Top Telemetry Bar */}
       <header className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           {eventState.current_round === 3 ? (
             <CivilWarEmblem />
           ) : team.faction === 'doom' ? (
-            <DoomMaskEmblem className="w-9 h-9 text-[#10B981]" />
+            <DoomMaskEmblem className="w-9 h-9 text-[#10B981] shrink-0" />
           ) : team.faction === 'avengers' ? (
-            <AvengersEmblem className="w-9 h-9" />
+            <AvengersEmblem className="w-9 h-9 shrink-0" />
           ) : (
             <ShieldEmblem />
           )}
-          <div>
-            <div className="font-bold text-lg uppercase tracking-wider text-white" style={{ fontFamily: 'var(--font-head)' }}>
+          <div className="min-w-0">
+            <div className="font-bold text-lg uppercase tracking-wider text-white truncate" style={{ fontFamily: 'var(--font-head)' }}>
               {team.team_name}
             </div>
-            <div className="font-mono-code text-xs text-[var(--accent)] flex items-center gap-2">
+            <div className="font-mono-code text-xs text-[var(--accent)] flex flex-wrap items-center gap-2">
               <span>SYS-{team.system_number || '--'} • {team.team_code}</span>
               <span className={`inline-flex items-center gap-1 ${wsConnected ? 'text-[#10B981]' : 'text-[#F59E0B]'}`}>
                 <Wifi className="w-3 h-3" /> {wsConnected ? 'LIVE' : 'SYNC'}
               </span>
+              <span className="text-[#94A3B8]">{istClock}</span>
             </div>
           </div>
         </div>
@@ -910,7 +912,7 @@ export default function ParticipantPortal() {
                         setSelectedTaskId(item.id);
                         setFlagInput(e.target.value);
                       }}
-                      className="flex-1 min-w-[240px] px-3 py-1.5 rounded bg-[#0A1114] border border-[#1E323B] font-mono-code text-xs text-white"
+                      className="flex-1 min-w-0 w-full sm:w-auto px-3 py-1.5 rounded bg-[#0A1114] border border-[#1E323B] font-mono-code text-xs text-white"
                     />
                     <button
                       type="submit"
@@ -1002,12 +1004,12 @@ export default function ParticipantPortal() {
                       : 'border-[var(--border)]'
                   } flex items-center justify-between gap-3 transition`}
                 >
-                  <div>
-                    <div className="font-mono-code text-xs font-semibold text-white flex items-center gap-1.5">
-                      {!isUnlocked && <Lock className="w-3 h-3 text-[var(--muted)]" />}
-                      <span>{t.id} {t.filename}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-mono-code text-xs font-semibold text-white flex items-center gap-1.5 min-w-0">
+                      {!isUnlocked && <Lock className="w-3 h-3 text-[var(--muted)] shrink-0" />}
+                      <span className="truncate">{t.id} {t.filename}</span>
                     </div>
-                    <div className="text-[11px] text-[var(--muted)] mt-0.5">{t.title}</div>
+                    <div className="text-[11px] text-[var(--muted)] mt-0.5 truncate">{t.title}</div>
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded font-mono-code text-[11px] border shrink-0 ${
@@ -1026,17 +1028,17 @@ export default function ParticipantPortal() {
           </div>
 
           {activeTask && (
-            <div className="lg:col-span-7 flex flex-col justify-between gap-6">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono-code text-xs text-[var(--accent)]">
+            <div className="lg:col-span-7 flex flex-col justify-between gap-6 min-w-0">
+              <div className="space-y-4 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono-code text-xs text-[var(--accent)] truncate">
                     TASK {activeTask.id} • {activeTask.title.toUpperCase()}
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] font-mono-code text-xs text-[var(--accent)]">
+                  <span className="px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] font-mono-code text-xs text-[var(--accent)] shrink-0">
                     +{activeTask.points} PTS
                   </span>
                 </div>
-                <h1 className="text-3xl font-bold text-white" style={{ fontFamily: 'var(--font-head)' }}>
+                <h1 className="text-2xl sm:text-3xl font-bold text-white break-words" style={{ fontFamily: 'var(--font-head)' }}>
                   {activeTask.filename}
                 </h1>
                 <p className="text-sm text-[#CBD5E1] leading-relaxed">{activeTask.description}</p>

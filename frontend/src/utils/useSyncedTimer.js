@@ -1,5 +1,39 @@
 import { useEffect, useRef, useState } from 'react';
 
+export function formatIstFromEpoch(epochSec) {
+  const istMs = (epochSec + 19800) * 1000; // UTC+05:30
+  const d = new Date(istMs);
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mm = String(d.getUTCMinutes()).padStart(2, '0');
+  const ss = String(d.getUTCSeconds()).padStart(2, '0');
+  return `${hh}:${mm}:${ss} IST`;
+}
+
+export function useSyncedIstClock(eventState, rttClockOffset = null) {
+  const [istText, setIstText] = useState('--:--:-- IST');
+  const offsetRef = useRef(0);
+
+  useEffect(() => {
+    if (typeof rttClockOffset === 'number') {
+      offsetRef.current = rttClockOffset;
+    } else if (eventState && typeof eventState.server_now === 'number' && offsetRef.current === 0) {
+      offsetRef.current = eventState.server_now - Date.now() / 1000;
+    }
+  }, [rttClockOffset, eventState?.server_now]);
+
+  useEffect(() => {
+    const update = () => {
+      const serverEpoch = Date.now() / 1000 + offsetRef.current;
+      setIstText(formatIstFromEpoch(serverEpoch));
+    };
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, [rttClockOffset, eventState?.server_now]);
+
+  return istText;
+}
+
 export function useSyncedTimer(eventState, rttClockOffset = null) {
   const [timerDisplay, setTimerDisplay] = useState(0);
   const offsetRef = useRef(0);

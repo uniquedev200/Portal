@@ -1,12 +1,12 @@
 """Central Server ESP32 USB Verification Listener for Round 4 Podium (1st, 2nd, 3rd Place).
 
-Supports two modes:
-  1. Auto-detect USB Serial if `pyserial` is installed (reads LIFEBOAT=<N>|USB_SERIAL=...|TOKEN=...)
-  2. Manual Lifeboat Number entry (plug in one by one and type 1-5)
+Auto-watches USB Serial ports (skipping virtual Bluetooth COM ports) and verifies
+plugged-in ESP32s carrying `LIFEBOAT=<N>|USB_SERIAL=...|TOKEN=...` one by one.
 """
 import json
 import os
 import re
+import sys
 import time
 import urllib.request
 
@@ -35,50 +35,65 @@ def verify_lifeboat_podium(lifeboat_number: int, usb_serial: str, level3_key: st
                 f"[VERIFIED] Boat #{data.get('sailboat_number')} ({data.get('team_name')}) "
                 f"locked Place #{data.get('place')} at {data.get('verified_at', 'IST')}!"
             )
+            return True
     except Exception as exc:
         print(f"[ERROR] Verification failed: {exc}")
+        return False
 
 
-def try_serial_listener():
+def is_usb_esp_port(port_info) -> bool:
+    hwid = (port_info.hwid or "").upper()
+    desc = (port_info.description or "").upper()
+    if "BTHENUM" in hwid or "BLUETOOTH" in desc:
+        return False
+    return "USB" in hwid or any(k in desc for k in ("CP210", "CH340", "UART", "SERIAL", "USB"))
+
+
+def run_auto_serial_watcher():
     try:
         import serial
         import serial.tools.list_ports
     except ImportError:
+        print("[WARN] pyserial is not installed (`pip install pyserial`). Falling back to manual mode.")
         return False
 
-    ports = list(serial.tools.list_ports.comports())
-    if not ports:
-        print("[SERIAL] No USB serial ports detected. Falling back to manual mode.")
-        return False
-
-    print("[SERIAL] Found ports:", ", ".join(p.device for p in ports))
+    print("[AUTO] Watching USB ports for ESP32 beacons (Ctrl+C to stop)...")
     seen_boats = set()
+    announced_waiting = False
+
     while True:
-        for p in serial.tools.list_ports.comports():
+        usb_ports = [p for p in serial.tools.list_ports.comports() if is_usb_esp_port(p)]
+        if not usb_ports:
+            if not announced_waiting:
+                print("[AUTO] No ESP32 USB port connected yet. Waiting for plug-in...")
+                announced_waiting = True
+            time.sleep(1.0)
+            continue
+
+        announced_waiting = False
+        for p in usb_ports:
             try:
-                with serial.Serial(p.device, 115200, timeout=2) as ser:
-                    line = ser.readline().decode("utf-8", errors="ignore").strip()
-                    m = re.search(r"LIFEBOAT=(\d+)\|USB_SERIAL=([^|]+)\|TOKEN=(\S+)", line)
-                    if m:
-                        boat = int(m.group(1))
-                        usb_id = m.group(2)
-                        token = m.group(3)
-                        if boat not in seen_boats:
-                            seen_boats.add(boat)
-                            print(f"[SERIAL] Detected {usb_id} on {p.device} -> Lifeboat #{boat}")
-                            verify_lifeboat_podium(boat, usb_id, central_key=token)
-            except Exception:
-                pass
+                with serial.Serial(p.device, 115200, timeout=2.2) as ser:
+                    for _ in range(3):
+                        line = ser.readline().decode("utf-8", errors="ignore").strip()
+                        if not line:
+                            continue
+                        m = re.search(r"LIFEBOAT=(\d+)\|USB_SERIAL=([^|]+)\|TOKEN=(\S+)", line)
+                        if m:
+                            boat = int(m.group(1))
+                            usb_id = m.group(2)
+                            token = m.group(3)
+                            if boat not in seen_boats:
+                                print(f"[SERIAL] Detected {usb_id} on {p.device} -> Lifeboat #{boat}")
+                                if verify_lifeboat_podium(boat, usb_id, central_key=token):
+                                    seen_boats.add(boat)
+                            break
+            except Exception as exc:
+                print(f"[SERIAL] Waiting on {p.device}: {exc}")
         time.sleep(1.0)
 
 
-if __name__ == "__main__":
-    print("=== Battleworld Central Server ESP32 Podium Verifier ===")
-    print(f"Target Server: {SERVER_URL}")
-    mode = input("Press [Enter] for manual Lifeboat check-in, or type 'auto' for USB serial watcher: ").strip().lower()
-    if mode == "auto":
-        if try_serial_listener():
-            raise SystemExit(0)
+def run_manual_mode():
     while True:
         raw = input("\nPlugged-in ESP32 Lifeboat Number (1-5, or 'q' to quit): ").strip()
         if raw.lower() == "q":
@@ -90,3 +105,13 @@ if __name__ == "__main__":
         usb = input(f"USB Serial (default ESP32-BOAT-{boat_num:02d}): ").strip() or f"ESP32-BOAT-{boat_num:02d}"
         key = input("Optional Level 3 Key (press Enter to skip): ").strip()
         verify_lifeboat_podium(boat_num, usb, key)
+
+
+if __name__ == "__main__":
+    print("=== Battleworld Central Server ESP32 Podium Verifier ===")
+    print(f"Target Server: {SERVER_URL}")
+    if "--manual" in sys.argv:
+        run_manual_mode()
+    else:
+        if not run_auto_serial_watcher():
+            run_manual_mode()
