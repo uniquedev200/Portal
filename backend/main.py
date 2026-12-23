@@ -608,9 +608,9 @@ async def submit_flag(req: FlagSubmitReq):
             penalty = wrong_cnt * 15
             adjusted_base = max(task["points"] // 2, task["points"] - penalty)
             dur = max(1, int(store.event_state.get("round_duration", 2100)))
-            rem = store.effective_timer()
-            elapsed = max(0, dur - rem)
-            time_bonus = max(0, 50 - int(elapsed // 2))
+            rem = min(dur, max(0, store.effective_timer()))
+            # Smoothly decays from +50 to 0 across the entire round duration (no early cutoff)
+            time_bonus = round(50 * (rem / dur))
             solve_order = sum(1 for (_, tid) in store.submissions.keys() if tid == req.task_id)
             rank_bonus = max(0, 15 - solve_order * 5)
             speed_bonus = time_bonus + rank_bonus
