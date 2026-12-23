@@ -572,7 +572,7 @@ export default function AdminConsole() {
                 <option value="">Select Team for Compensation</option>
                 {teams.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.team_name} ({t.total_score} PTS)
+                    {t.team_name} ({eventState?.current_round >= 1 && eventState?.current_round <= 3 ? `R${eventState.current_round}: ${t.round_score ?? 0} • ` : ''}LB: {t.total_score} PTS)
                   </option>
                 ))}
               </select>
@@ -605,6 +605,11 @@ export default function AdminConsole() {
               >
                 Apply
               </button>
+            </div>
+            <div className="font-mono-code text-[10px] text-[#94A3B8]">
+              {eventState?.current_round >= 1 && eventState?.current_round <= 3
+                ? `Applies to Round ${eventState.current_round} battle score and Lifeboat total.`
+                : 'Applies to Lifeboat total.'}
             </div>
           </div>
 
@@ -650,7 +655,7 @@ export default function AdminConsole() {
               <th className="p-3">Faction & Status</th>
               <th className="p-3">Solves</th>
               <th className="p-3">Time Stuck</th>
-              <th className="p-3">Score</th>
+              <th className="p-3">Round / Lifeboat</th>
               <th className="p-3 text-right">Actions</th>
             </tr>
           </thead>
@@ -730,7 +735,15 @@ export default function AdminConsole() {
                       {formatStuck(t.stuck_seconds)} {stalled ? '• STALLED' : ''}
                     </span>
                   </td>
-                  <td className="p-3 font-bold text-white">{t.total_score} PTS</td>
+                  <td className="p-3">
+                    {eventState?.current_round >= 1 && eventState?.current_round <= 3 && (
+                      <div className="font-bold text-white">R{eventState.current_round}: {t.round_score ?? 0} PTS</div>
+                    )}
+                    <div className="text-[11px] font-bold text-[#38BDF8]">LB: {t.total_score} PTS</div>
+                    <div className="text-[10px] text-[#64748B]">
+                      R1:{t.score_r1 ?? 0} R2:{t.score_r2 ?? 0} R3:{t.score_r3 ?? 0}
+                    </div>
+                  </td>
                   <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
                     <button
                       onClick={() =>

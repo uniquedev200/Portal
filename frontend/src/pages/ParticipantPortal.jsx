@@ -611,9 +611,22 @@ export default function ParticipantPortal() {
           <h1 className="font-shield text-3xl sm:text-5xl font-bold uppercase text-white">
             {team.team_name}
           </h1>
-          <div className="grid grid-cols-2 gap-3 pt-2">
+          <div className="grid grid-cols-3 gap-3 pt-2">
             <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B]">
-              <div className="text-[11px] uppercase text-[#94A3B8]">Current Lifeboat Score</div>
+              <div className="text-[11px] uppercase text-[#94A3B8]">Round {eventState.current_round} Score</div>
+              <div className="font-mono-code text-2xl font-bold text-white mt-1">
+                {eventState.current_round === 1
+                  ? team.score_r1 ?? 0
+                  : eventState.current_round === 2
+                  ? team.score_r2 ?? 0
+                  : eventState.current_round === 3
+                  ? team.score_r3 ?? 0
+                  : 0}{' '}
+                PTS
+              </div>
+            </div>
+            <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B]">
+              <div className="text-[11px] uppercase text-[#94A3B8]">Lifeboat Total</div>
               <div className="font-mono-code text-2xl font-bold text-[#38BDF8] mt-1">{team.total_score} PTS</div>
             </div>
             <div className="p-4 rounded bg-[#0F1624] border border-[#1E293B]">
@@ -784,8 +797,22 @@ export default function ParticipantPortal() {
           >
             <Download className="w-3.5 h-3.5" /> {archiveFilename}
           </a>
+          {eventState.current_round >= 1 && eventState.current_round <= 3 && (
+            <div className="px-3.5 py-1.5 rounded bg-[var(--surface)] border border-[var(--accent)] text-right">
+              <div className="text-[10px] uppercase tracking-wider text-[var(--muted)]">R{eventState.current_round} Battle</div>
+              <div className="font-mono-code text-base font-semibold text-white">
+                {team.round_score ??
+                  (eventState.current_round === 1
+                    ? team.score_r1 ?? 0
+                    : eventState.current_round === 2
+                    ? team.score_r2 ?? 0
+                    : team.score_r3 ?? 0)}{' '}
+                PTS
+              </div>
+            </div>
+          )}
           <div className="px-3.5 py-1.5 rounded bg-[var(--surface)] border border-[var(--border)] text-right">
-            <div className="text-[10px] uppercase tracking-wider text-[var(--muted)]">Lifeboat Score</div>
+            <div className="text-[10px] uppercase tracking-wider text-[var(--muted)]">Lifeboat Total</div>
             <div className="font-mono-code text-base font-semibold text-[var(--accent)]">{team.total_score} PTS</div>
           </div>
           <div className="px-3.5 py-1.5 rounded bg-[var(--surface)] border border-[var(--border)] text-right">
@@ -835,7 +862,7 @@ export default function ParticipantPortal() {
           <div className="p-4 rounded bg-[var(--surface)] border border-[var(--border)] space-y-2">
             <div className="flex items-center justify-between text-xs font-mono-code">
               <span className="text-[#EF4444] font-semibold">AVENGERS • {avTotal} PTS</span>
-              <span className="text-[var(--muted)] uppercase">Cumulative Incursion Bar</span>
+              <span className="text-[var(--muted)] uppercase">Round 2 Battle Bar (Starts at 0)</span>
               <span className="text-[#10B981] font-semibold">{dmTotal} PTS • DOOM</span>
             </div>
             <div className="w-full h-3 rounded bg-[#050505] border border-[var(--border)] overflow-hidden flex">

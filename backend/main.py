@@ -141,8 +141,9 @@ def compute_r2_mvp_tethers(teams: Optional[List[Dict[str, Any]]] = None) -> Dict
 
     av_teams = [t for t in teams if t["faction"] == "avengers" and t["status"] != "disqualified"]
     dm_teams = [t for t in teams if t["faction"] == "doom" and t["status"] != "disqualified"]
-    av_total = sum(t["total_score"] for t in av_teams)
-    dm_total = sum(t["total_score"] for t in dm_teams)
+    # Round 2 Avengers vs. Doom battle uses ONLY Round 2 points (each team starts at 0 for R2).
+    av_total = sum(int(t.get("score_r2") or 0) for t in av_teams)
+    dm_total = sum(int(t.get("score_r2") or 0) for t in dm_teams)
 
     if av_total == dm_total:
         trailing = []
@@ -158,7 +159,7 @@ def compute_r2_mvp_tethers(teams: Optional[List[Dict[str, Any]]] = None) -> Dict
         return sum(1 for tid in t["solved_tasks"] if tid.startswith("2A.") or tid.startswith("2D."))
 
     eligible = [t for t in trailing if r2_solve_count(t) >= 2]
-    eligible.sort(key=lambda x: (-x["total_score"], x["id"]))
+    eligible.sort(key=lambda x: (-int(x.get("score_r2") or 0), -x["total_score"], x["id"]))
     tether_ids = {t["id"] for t in eligible[:3]}
 
     changed: List[tuple[str, int]] = []
@@ -1235,19 +1236,26 @@ async def admin_compensation(req: CompensationReq, _: bool = Depends(require_adm
         team = store.teams.get(req.team_id)
         if not team:
             raise HTTPException(status_code=404, detail="Team not found")
-        team["score_comp"] += req.delta
+        cur_round = int(store.event_state.get("current_round") or 0)
+        if cur_round in (1, 2, 3):
+            score_col = f"score_r{cur_round}"
+            logged_reason = f"[R{cur_round}] {req.reason}"
+        else:
+            score_col = "score_comp"
+            logged_reason = req.reason
+        team[score_col] = int(team.get(score_col) or 0) + req.delta
 
     enqueue_db_sync(
         lambda conn: (
-            conn.execute("UPDATE teams SET score_comp = score_comp + %s WHERE id = %s", (req.delta, req.team_id)),
-            conn.execute("INSERT INTO compensation_logs (team_id, delta, reason) VALUES (%s, %s, %s)", (req.team_id, req.delta, req.reason)),
+            conn.execute(f"UPDATE teams SET {score_col} = {score_col} + %s WHERE id = %s", (req.delta, req.team_id)),
+            conn.execute("INSERT INTO compensation_logs (team_id, delta, reason) VALUES (%s, %s, %s)", (req.team_id, req.delta, logged_reason)),
         )
     )
     await manager.broadcast_all(
-        {"type": "COMPENSATION", "team_id": req.team_id, "delta": req.delta, "reason": req.reason}
+        {"type": "COMPENSATION", "team_id": req.team_id, "delta": req.delta, "round_num": cur_round, "reason": logged_reason}
     )
     await broadcast_full_state()
-    return {"ok": True}
+    return {"ok": True, "score_column": score_col}
 
 
 @app.post("/api/admin/disqualify/{team_id}")
@@ -1321,7 +1329,7 @@ async def admin_elimination_cutscene(req: EliminationReq, _: bool = Depends(requ
         eligible = [t for t in losing_teams if r2_solves(t) >= 2]
         if not eligible:
             eligible = list(losing_teams)
-        eligible.sort(key=lambda x: (-x["total_score"], x["id"]))
+        eligible.sort(key=lambda x: (-int(x.get("score_r2") or 0), -x["total_score"], x["id"]))
         mvp_ids = [t["id"] for t in eligible[:3]]
 
         updates = []

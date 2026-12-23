@@ -613,22 +613,36 @@ class MemoryStore:
                     solve_ts_map.setdefault(tid, {})[task_id] = format_ist(ts_val)
 
             now = time.time()
+            cur_round = int(self.event_state.get("current_round") or 0)
             out = []
             for r in self.teams.values():
-                total = r["score_r1"] + r["score_r2"] + r["score_r3"] + r["score_comp"]
+                r1 = int(r["score_r1"] or 0)
+                r2 = int(r["score_r2"] or 0)
+                r3 = int(r["score_r3"] or 0)
+                comp = int(r["score_comp"] or 0)
+                total = r1 + r2 + r3 + comp
+                round_score = r1 if cur_round == 1 else r2 if cur_round == 2 else r3 if cur_round == 3 else 0
                 stuck_seconds = 0
                 if r["task_started_at"] and r["status"] in ("active", "mvp_tether", "mvp_rescued"):
                     stuck_seconds = int(max(0, now - float(r["task_started_at"])))
                 out.append(
                     {
                         **r,
+                        "score_r1": r1,
+                        "score_r2": r2,
+                        "score_r3": r3,
+                        "score_comp": comp,
+                        "round_score": round_score,
                         "total_score": total,
                         "stuck_seconds": stuck_seconds,
                         "solved_tasks": solved_map.get(r["id"], []),
                         "solve_timestamps": solve_ts_map.get(r["id"], {}),
                     }
                 )
-            out.sort(key=lambda x: (-x["total_score"], x["last_solve_at"], x["id"]))
+            if cur_round == 2:
+                out.sort(key=lambda x: (-x["score_r2"], -x["total_score"], x["last_solve_at"], x["id"]))
+            else:
+                out.sort(key=lambda x: (-x["total_score"], x["last_solve_at"], x["id"]))
             return out
 
     def get_podium(self) -> List[Dict[str, Any]]:

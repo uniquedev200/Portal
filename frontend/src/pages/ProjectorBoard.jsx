@@ -265,8 +265,12 @@ export default function ProjectorBoard() {
     return <div className="min-h-screen flex items-center justify-center font-mono-code text-sm">CONNECTING PROJECTOR...</div>;
   }
 
-  const avTeams = teams.filter((t) => t.faction === 'avengers' && t.status !== 'disqualified');
-  const dmTeams = teams.filter((t) => t.faction === 'doom' && t.status !== 'disqualified');
+  const avTeams = teams
+    .filter((t) => t.faction === 'avengers' && t.status !== 'disqualified')
+    .sort((a, b) => (b.score_r2 || 0) - (a.score_r2 || 0) || b.total_score - a.total_score);
+  const dmTeams = teams
+    .filter((t) => t.faction === 'doom' && t.status !== 'disqualified')
+    .sort((a, b) => (b.score_r2 || 0) - (a.score_r2 || 0) || b.total_score - a.total_score);
   const survivingTeams = teams.filter((t) => !['eliminated', 'stranded', 'disqualified'].includes(t.status));
   const avTotal = r2Meta.avengers_total || 0;
   const dmTotal = r2Meta.doom_total || 0;
@@ -720,7 +724,7 @@ export default function ProjectorBoard() {
           <div className="p-5 rounded bg-[var(--surface)] border border-[var(--border)] space-y-3">
             <div className="flex justify-between font-mono-code text-sm font-bold">
               <span className="text-[#EF4444]">AVENGERS • {avTotal} PTS</span>
-              <span className="text-[var(--muted)]">CUMULATIVE INCURSION BAR</span>
+              <span className="text-[var(--muted)]">ROUND 2 BATTLE (STARTS AT 0)</span>
               <span className="text-[#10B981]">{dmTotal} PTS • DOOM</span>
             </div>
             <div className="w-full h-5 rounded bg-[#050505] border border-[var(--border)] overflow-hidden flex">
@@ -745,7 +749,10 @@ export default function ProjectorBoard() {
                         </span>
                       )}
                     </span>
-                    <span className="font-mono-code font-semibold text-[#F59E0B]">{t.total_score} PTS</span>
+                    <div className="text-right font-mono-code">
+                      <span className="font-semibold text-[#F59E0B]">{t.score_r2 ?? 0} PTS</span>
+                      <span className="ml-2 text-[11px] text-[#94A3B8]">LB: {t.total_score}</span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -766,7 +773,10 @@ export default function ProjectorBoard() {
                         </span>
                       )}
                     </span>
-                    <span className="font-mono-code font-semibold text-[#10B981]">{t.total_score} PTS</span>
+                    <div className="text-right font-mono-code">
+                      <span className="font-semibold text-[#10B981]">{t.score_r2 ?? 0} PTS</span>
+                      <span className="ml-2 text-[11px] text-[#94A3B8]">LB: {t.total_score}</span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -826,7 +836,7 @@ export default function ProjectorBoard() {
                             {occupant.team_name}
                           </div>
                           <div className="font-mono-code text-xs text-[#10B981]">
-                            SYS-{occupant.system_number || '--'} • {occupant.total_score} PTS
+                            SYS-{occupant.system_number || '--'} • R3: {occupant.score_r3 ?? 0} • LB: {occupant.total_score}
                           </div>
                         </div>
                       ) : (
@@ -854,7 +864,9 @@ export default function ProjectorBoard() {
                           className="px-3 py-2 rounded bg-[#111317] border border-[#2B303B] flex items-center justify-between"
                         >
                           <span className="text-white truncate">{t.team_name}</span>
-                          <span className="text-[#F97316]">{r3Count}/3 • {t.total_score} PTS</span>
+                          <span className="text-[#F97316]">
+                            {r3Count}/3 • R3: {t.score_r3 ?? 0} • LB: {t.total_score}
+                          </span>
                         </div>
                       );
                     })}
