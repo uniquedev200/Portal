@@ -345,22 +345,22 @@ export default function AdminConsole() {
               onClick={() => {
                 if (
                   window.confirm(
-                    'EXIT TESTING MODE & START REAL EVENT: This wipes all test scores/data and restores all 30 registered teams in standby. Proceed?'
+                    'EXIT TESTING MODE & START REAL EVENT: This wipes all test scores/data and restores all 18 registered teams in standby. Proceed?'
                   )
                 ) {
-                  apiPost('/api/admin/testing-mode/exit', null, 'Test data wiped! 30 real teams restored.');
+                  apiPost('/api/admin/testing-mode/exit', null, 'Test data wiped! 18 real teams restored.');
                 }
               }}
               className="px-3.5 py-2 rounded bg-[#10B981] text-[#050505] font-mono-code text-xs font-bold uppercase"
             >
-              Start Real Event (30 Teams)
+              Start Real Event (18 Teams)
             </button>
           ) : (
             <button
               onClick={() => {
                 if (
                   window.confirm(
-                    'ENTER TESTING MODE: Switches to 2 test teams (PINs 1111 & 2222) so you can rehearse. You can wipe test data and restore all 30 real teams anytime.'
+                    'ENTER TESTING MODE: Switches to 2 test teams (PINs 1111 & 2222) so you can rehearse. You can wipe test data and restore all 18 real teams anytime.'
                   )
                 ) {
                   apiPost('/api/admin/testing-mode/enter', null, 'Testing Mode active (2 test teams).');
@@ -377,16 +377,16 @@ export default function AdminConsole() {
       {eventState?.testing_mode && (
         <div className="p-4 rounded bg-[#1B150E] border-2 border-[#F59E0B] flex flex-wrap items-center justify-between gap-3">
           <div className="font-mono-code text-xs text-[#F59E0B]">
-            <strong>TESTING MODE ACTIVE:</strong> Running with 2 temporary test teams (ALPHA TEST • PIN 1111, OMEGA TEST • PIN 2222). Click <strong>Start Real Event</strong> when ready to wipe test data and restore all 30 teams.
+            <strong>TESTING MODE ACTIVE:</strong> Running with 2 temporary test teams (ALPHA TEST • PIN 1111, OMEGA TEST • PIN 2222). Click <strong>Start Real Event</strong> when ready to wipe test data and restore all 18 teams.
           </div>
           <button
             onClick={() => {
               if (
                 window.confirm(
-                  'EXIT TESTING MODE & START REAL EVENT: This wipes all test scores/data and restores all 30 registered teams in standby. Proceed?'
+                  'EXIT TESTING MODE & START REAL EVENT: This wipes all test scores/data and restores all 18 registered teams in standby. Proceed?'
                 )
               ) {
-                apiPost('/api/admin/testing-mode/exit', null, 'Test data wiped! 30 real teams restored.');
+                apiPost('/api/admin/testing-mode/exit', null, 'Test data wiped! 18 real teams restored.');
               }
             }}
             className="px-4 py-1.5 rounded bg-[#10B981] text-[#050505] font-mono-code text-xs font-bold uppercase shrink-0"
