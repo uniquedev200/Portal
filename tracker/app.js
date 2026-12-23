@@ -196,28 +196,6 @@ document.getElementById('btn-refresh').addEventListener('click', () => {
   if (activeBoat) loadBoatTarget(activeBoat);
 });
 
-document.getElementById('btn-set-tgt').addEventListener('click', () => {
-  if (!activeBoat) return;
-  const applyCoords = (lat, lng) => {
-    targetCoords = { lat, lng };
-    saveLocalTarget(activeBoat, lat, lng);
-    renderState();
-    if (map) map.setView([lat, lng], 19);
-  };
-  if (userPos) {
-    applyCoords(userPos.lat, userPos.lng);
-  } else if ('geolocation' in navigator) {
-    distReadout.textContent = 'Acquiring GPS to set target...';
-    navigator.geolocation.getCurrentPosition(
-      (pos) => applyCoords(pos.coords.latitude, pos.coords.longitude),
-      (err) => {
-        distReadout.textContent = `GPS error: ${err.message}`;
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  }
-});
-
 // Auto-restore persisted Sailboat Number on reload
 window.addEventListener('load', () => {
   const savedBoat = parseInt(localStorage.getItem(BOAT_STORAGE_KEY) || '', 10);
