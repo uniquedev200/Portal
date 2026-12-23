@@ -129,6 +129,7 @@ SEED_REAL_TEAMS = [
     ("Game changers", "Rajapudi lakshmisanjay", "Ch sai shashank kumar"),
     ("CyberRock", "Samiksha", "Perezhil"),
     ("Sheru bhaiii", "Sandeep Parupoodi", "Ezaz"),
+    ("Poker", "Dharshon Gowri", "Saai"),
 ]
 
 SEED_TEST_TEAMS = [
