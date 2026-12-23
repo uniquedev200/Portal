@@ -128,6 +128,7 @@ SEED_REAL_TEAMS = [
     ("Blood crackers", "Akshitha", "Anusmita Roy"),
     ("Game changers", "Rajapudi lakshmisanjay", "Ch sai shashank kumar"),
     ("CyberRock", "Samiksha", "Perezhil"),
+    ("Sheru bhaiii", "Sandeep Parupoodi", "Ezaz"),
 ]
 
 SEED_TEST_TEAMS = [
